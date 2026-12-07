@@ -1,0 +1,38 @@
+{
+  "models": {
+    "Color Bulb": ["power", "brightness", "colorTemperature"],
+    "Strip Light": ["power", "brightness"],
+    "Ceiling Light": ["power", "brightness", "colorTemperature"],
+    "Ceiling Light Pro": ["power", "brightness", "colorTemperature"],
+    "Plug": ["power"],
+    "Plug Mini (JP)": ["voltage", "electricCurrent"],
+    "Plug Mini (US)": ["voltage", "electricCurrent"],
+    "Bot": ["battery", "deviceMode"],
+    "Curtain": ["battery", "calibrate", "moving"],
+    "Curtain3": ["battery", "calibrate", "moving"],
+    "Smart Lock": ["battery", "lockState"],
+    "Smart Lock Pro": ["battery", "lockState"],
+    "Circulator Fan": ["power", "fanSpeed"],
+    "Battery Circulator Fan": ["power", "fanSpeed", "battery"],
+    "Humidifier": ["power", "humidity", "temperature"],
+    "Humidifier2": ["power", "humidity"],
+    "Hub 2": ["temperature", "humidity"],
+    "Meter": ["temperature", "humidity", "battery"],
+    "MeterPlus": ["temperature", "humidity", "battery"]
+  },
+  "fields": {
+    "power": {"oneOf": ["on", "off"]},
+    "deviceMode": {"oneOf": ["pressMode", "switchMode", "customizeMode"]},
+    "lockState": {"oneOf": ["locked", "unlocked"]},
+    "calibrate": {"type": "boolean"},
+    "moving": {"type": "boolean"},
+    "battery": {"type": "integer", "min": 0, "max": 100},
+    "brightness": {"type": "integer", "min": 1, "max": 100},
+    "colorTemperature": {"type": "integer", "min": 2700, "max": 6500},
+    "fanSpeed": {"type": "integer", "min": 1, "max": 100},
+    "humidity": {"type": "integer", "min": 0, "max": 100},
+    "temperature": {"type": "number"},
+    "voltage": {"type": "number"},
+    "electricCurrent": {"type": "number"}
+  }
+}

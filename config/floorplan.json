@@ -1,0 +1,83 @@
+{
+  "wheelMount": { "iconScale": 1.75, "solidIcons": true, "diorama": { "fish": 1, "sideWalls": true, "animArms": true, "windowTopM": 1.25, "dataCols": false, "colH": 0.8, "colK": 0.3, "colLineK": 0.45, "colClearM": 1.4, "floorK": 0.35, "wallK": 0.55, "solidK": 1.5, "glowK": 0.12, "devK": 1.7 } },
+  "_readme": "3Dマップ（src/map3d.js）の間取り＝工房（stage の背景）。単位は m。x＝右、z＝手前。原点は奥の壁の左端。寸法は src/stage.js の measure()（scene.json の stage.geom・hfovDeg・eyeHeightM）から出した値：部屋の幅 7.05m（目から左 3.45m・右 3.6m）、目から奥の壁まで 13m、天井 3.5m、作業台 2.0×2.0m（目から 3.0〜5.0m・高さ 0.92m）。地図の z＝13 − 目からの奥行き、x＝目からの横 + 3.45。device はホイールの機器の id（地図で選べる SwitchBot の 8 台）。type: PROP は工房の物の形だけ。HOLO は壁の空中モニター、VIEW は見る人の立ち位置。",
+  "name": "WORKSHOP",
+  "subtitle": "STAGE A",
+  "wallHeightM": 3.5,
+  "wallThickM": 0.14,
+  "windowYM": [
+    0.5,
+    3.1
+  ],
+  "view": {"_note":"atCm＝画面の中での位置。sizeCm＝地図の長い辺（奥行き 12m）の長さ。tiltDeg＝見下ろす角度、yawDeg＝横の向き、swayDeg＝ゆっくり揺れる幅","atCm":[0,-5,-58],"sizeCm":44,"tiltDeg":46,"yawDeg":-14,"swayDeg":6,"openSec":2.4,"dwellSec":1,"focusZoom":1.35,"projector":{"_note":"工房の作業台の上の投影機から地図が浮かび上がる（enabled:false で画面の奥に浮かべるだけの形に戻る）。atCm＝投影機の位置（cm、stage が読めた時は作業台の手前の縁から benchOffsetM 奥の天板の上に自動で置く）。liftCm＝地図を浮かべる高さ。sizeCm 等は上の値を上書き","enabled":true,"atCm":[0,-50,-254],"benchOffsetM":0.45,"liftCm":46,"sizeCm":72,"tiltDeg":34,"yawDeg":-10,"swayDeg":5,"discTiltDeg":22,"openSec":3.4,"focusZoom":1.3,"panelScale":2,"beamSpread":0.5,"beamReach":1}},
+  "rooms": [
+    {"id":"window","label":"WINDOW","sub":"CITY VIEW · 3 PANES","labelAt":[3.5,3.2],"labelY":2.2,"poly":[[0,0],[7.05,0],[7.05,6.4],[0,6.4]]},
+    {"id":"west","label":"WEST BAY","sub":"TOOL WALL · LAMP","labelAt":[0.8,11],"labelY":2.6,"poly":[[0,6.4],[1.6,6.4],[1.6,12.1],[0,12.1]]},
+    {"id":"bench","label":"BENCH","sub":"ASSEMBLY · 2 ARMS","labelAt":[3.45,11.6],"labelY":1.6,"poly":[[1.6,6.4],[5.4,6.4],[5.4,12.1],[1.6,12.1]]},
+    {"id":"east","label":"EAST BAY","sub":"STORAGE · MONITORS","labelAt":[6.2,11],"labelY":2.6,"poly":[[5.4,6.4],[7.05,6.4],[7.05,12.1],[5.4,12.1]]}
+  ],
+  "walls": [
+    [0,0,7.05,0],
+    [0,0,0,12.1],
+    [7.05,0,7.05,12.1]
+  ],
+  "windows": [
+    [0.25,0,2.25,0],
+    [2.45,0,4.6,0],
+    [4.8,0,6.8,0]
+  ],
+  "_props_note": "11/21 地図（ジオラマ）に置く工房の物。kind ごとに src/map3d.js の buildProp が形を作る。x,z＝床の位置(m)、r＝向き(度)",
+  "props": [
+    {"kind":"serverRack","x":6.45,"z":1.25,"r":-90},
+    {"kind":"printer","x":5.15,"z":1.35,"r":0},
+    {"kind":"crates","x":0.75,"z":1.05,"r":12,"n":3},
+    {"kind":"crates","x":1.5,"z":0.95,"r":-8,"n":1},
+    {"kind":"plant","x":2.7,"z":0.85},
+    {"kind":"desk","x":1.55,"z":3.3,"r":12},
+    {"kind":"chair","x":1.65,"z":4.15,"r":192},
+    {"kind":"rug","x":3.85,"z":3.5,"w":2.6,"d":2.1},
+    {"kind":"sofa","x":3.85,"z":4.35,"r":180},
+    {"kind":"table","x":3.85,"z":3.25},
+    {"kind":"armorStand","x":5.35,"z":4.3,"r":-25},
+    {"kind":"floorLamp","x":0.85,"z":5.4},
+    {"kind":"plant","x":5.95,"z":5.7},
+    {"kind":"cart","x":5.0,"z":7.1,"r":10},
+    {"kind":"stool","x":2.85,"z":10.45},
+    {"kind":"stool","x":3.95,"z":10.6},
+    {"kind":"monitor","x":0.45,"z":7.55,"r":90},
+    {"kind":"monitor","x":0.45,"z":10.6,"r":90},
+    {"kind":"toolbox","x":6.7,"z":8.4,"r":-90},
+    {"kind":"toolbox","x":6.7,"z":9.6,"r":-90,"s":0.8},
+    {"kind":"barrel","x":0.55,"z":11.75},
+    {"kind":"barrel","x":5.6,"z":11.8}
+  ],
+  "furniture": [
+    {"kind":"bench","x":3.45,"z":9,"w":2,"d":2,"h":0.92,"glow":true},
+    {"kind":"counter","x":0.35,"z":9.2,"w":0.6,"d":4.4,"h":0.9},
+    {"kind":"pegs","x":0.08,"z":9.2,"w":0.08,"d":2.4,"h":2},
+    {"kind":"counter","x":6.7,"z":9,"w":0.6,"d":4.8,"h":0.9},
+    {"kind":"shelf","x":6.75,"z":4.6,"w":0.5,"d":1.6,"h":2.2},
+    {"kind":"sill","x":3.52,"z":0.3,"w":6.8,"d":0.5,"h":0.5},
+    {"kind":"machine","x":3.41,"z":9,"w":1.1,"d":1.1,"h":0.6,"y":2.9}
+  ],
+  "markers": [
+    {"id":"machine","label":"MACHINE","icon":"MACHINE","x":3.41,"z":9,"y":2.6,"type":"PROP"},
+    {"id":"arm_L","label":"ARM L","icon":"ARM","x":2.4,"z":8.99,"y":1.6,"type":"PROP"},
+    {"id":"arm_R","label":"ARM R","icon":"ARM","x":4.43,"z":8.99,"y":1.6,"type":"PROP"},
+    {"id":"armor_L","label":"ARMOR L","icon":"ARMOR","x":2.85,"z":9.5,"y":1,"type":"PROP"},
+    {"id":"armor_R","label":"ARMOR R","icon":"ARMOR","x":3.87,"z":9.5,"y":1,"type":"PROP"},
+    {"id":"lamp","label":"LAMP","icon":"LAMP","x":0.08,"z":2.5,"y":1.9,"type":"PROP"},
+    {"id":"holo_W","type":"HOLO","label":"CHARTS","x":0.25,"z":6.5,"y":1.9},
+    {"id":"holo_E","type":"HOLO","label":"BLUEPRINT","x":6.8,"z":7,"y":1.9},
+    {"id":"holo_R","type":"HOLO","label":"RADAR","x":6.8,"z":4,"y":2.4},
+    {"id":"you","type":"VIEW","label":"YOU","x":3.45,"z":13,"y":1.42},
+    {"id":"dev_light","device":"light","label":"LIGHT","icon":"LIGHT","x":0.15,"z":8.6,"y":2.1,"iconY":3.2},
+    {"id":"dev_curtain","device":"curtain","label":"CURTAIN","icon":"CURTAIN","x":3.52,"z":0.1,"y":2.35,"iconY":3.3},
+    {"id":"dev_tv","device":"tv","label":"TV","icon":"TV","x":6.95,"z":6.6,"y":1.5,"iconY":2.9},
+    {"id":"dev_aircon","device":"aircon","label":"AIR","icon":"AIR","x":6.85,"z":10.6,"y":2.6,"iconY":3.6},
+    {"id":"dev_fan","device":"fan","label":"FAN","icon":"FAN","x":1.2,"z":11.2,"y":1.05,"iconY":2.4},
+    {"id":"dev_humid","device":"humid","label":"HUMID","icon":"HUMID","x":6.7,"z":7.6,"y":1.1,"iconY":2.3},
+    {"id":"dev_plug","device":"plug","label":"PLUG","icon":"PLUG","x":4.1,"z":9.8,"y":0.95,"iconY":2},
+    {"id":"dev_lock","device":"lock","label":"LOCK","icon":"LOCK","x":7,"z":11.5,"y":1.1,"iconY":2.6}
+  ]
+}

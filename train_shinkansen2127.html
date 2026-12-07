@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>VISION 車窓 — 新幹線個室 2127（ガラスの管・座った目・横100°・頭の位置で立体）</title>
+<style>
+:root{--bg:#070b12;--card:#0f1622;--line:#22304a;--tx:#dde6f0;--mut:#8ea0b6;--ac:#5fd4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.8 "Noto Sans JP","Yu Gothic UI",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 24px 80px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}.mut{color:var(--mut);font-size:13px}
+#view{position:relative;width:100%;aspect-ratio:952/536;background:#000;border:1px solid var(--line);border-radius:6px;overflow:hidden;cursor:crosshair}
+#view canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:10px;top:8px;font-size:12px;color:#bfe9ff;text-shadow:0 0 4px #000;pointer-events:none;white-space:pre}
+.row{display:grid;grid-template-columns:1fr 340px;gap:20px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{color:var(--mut);font-weight:500;width:38%}
+label{display:block;font-size:13px;margin:6px 0}input[type=range]{width:100%}
+#tune{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 22px;margin-top:10px}
+.tg h3{font-size:14px;margin:4px 0;color:var(--ac);font-weight:600}
+#map{width:100%;background:#0b111b;border:1px solid var(--line);border-radius:6px}
+body.viewonly{background:#000;overflow:hidden}body.viewonly main>*:not(#view){display:none!important}
+body.viewonly #view{position:fixed;inset:0;width:100vw;height:100vh;aspect-ratio:auto;border:0;border-radius:0;cursor:none}   /* 12/07 本番と同じ：画面いっぱい（黒い帯なし） */
+body.viewonly #hud{display:none}body.viewonly.hud #hud{display:block}
+#vtip{position:fixed;right:14px;bottom:10px;color:#6f8aa6;font-size:12px;z-index:9;display:none}body.viewonly #vtip{display:block}
+button{background:#16314d;color:var(--tx);border:1px solid #2c5577;border-radius:5px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer;margin:2px 4px 2px 0}
+</style>
+<link rel="stylesheet" href="src/operator_guidance.css">
+<style>
+#camstat{position:fixed;right:18px;top:14px;z-index:20;max-width:min(560px,70vw);min-height:32px;padding:6px 14px;border-radius:16px;border:1px solid rgba(120,240,255,.25);background:rgba(0,10,14,.45);font:12px/1.5 "Yu Gothic UI",sans-serif;color:rgba(200,245,240,.85);letter-spacing:.06em;text-align:right;cursor:pointer;text-shadow:0 0 4px #000}
+#camstat.err{border-color:rgba(255,150,90,.7);color:#ffd9c2}#camstat:hover{border-color:#41d4ff}
+#wtoast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:20;padding:6px 16px;border-radius:14px;background:rgba(0,10,14,.6);color:#dffcff;font:13px "Yu Gothic UI",sans-serif;opacity:0;transition:opacity .4s;pointer-events:none}
+</style>
+<link rel="stylesheet" href="src/train_wheel.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Antonio:wght@100;200;300&family=Rajdhani:wght@300;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* 本番の新幹線と同じ：ホイールは車内の上に透明な層で重ねる。ホイールを出している間だけ周りの表示も出す */
+#gl{position:fixed;inset:0;z-index:3;pointer-events:none}
+body.wheel-on #gl{pointer-events:auto}
+body:not(.wheel-on) .hud{opacity:0}
+#bl,#cam{display:none}
+.hud{transition:opacity .4s;font-family:Bahnschrift,"Segoe UI","Yu Gothic UI",sans-serif}
+#wheelbtn{position:fixed;right:18px;bottom:76px;z-index:6;min-width:48px;min-height:48px;padding:0 16px;border-radius:999px;border:1px solid rgba(65,212,255,.5);
+  background:rgba(4,14,20,.6);color:#bfefff;font:600 12px Bahnschrift,"Segoe UI",sans-serif;letter-spacing:.24em;cursor:pointer;backdrop-filter:blur(8px)}
+#wheelbtn:hover{border-color:#41d4ff;color:#fff}
+/* 12/07 本番と同じ左下の案内。ホイールを出している間は消す（見るだけの形の時だけ出す） */
+#ui{position:fixed;left:16px;bottom:14px;z-index:4;font:12px/1.8 "Yu Gothic UI","Meiryo",sans-serif;color:rgba(190,240,230,.6);text-shadow:0 0 4px #000,0 0 2px #000;pointer-events:none;letter-spacing:.04em;transition:opacity .4s;display:none}
+#ui b{color:#e6fff8;font-weight:600}body.viewonly #ui{display:block}body.wheel-on #ui,#ui.hide{opacity:0}
+body.viewonly #vtip{display:none!important}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","tweakpane":"https://cdn.jsdelivr.net/npm/tweakpane@4.0.5/dist/tweakpane.min.js","@mediapipe/tasks-vision":"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs"}}</script>
+<script type="module">
+import { bindVisitorSession } from './src/visitor_session.js';
+bindVisitorSession();
+</script>
+</head><body data-talk-shortcut="off"><main>
+<h1>VISION 新幹線個室 2127 — 資料どおりの配置・実寸の視野角で見る</h1>
+<p class="mut">2026-12-04 ・ 確かめ用のたたき台（光と質感は仮。本番は Blender で作り込む）。画面の上でマウスを動かすと頭を動かした時の見え方、ホイールで前後。</p>
+<div id="view"><div id="hud"></div></div>
+<div id="vtip">F：全画面　H：文字を消す　D：数値　W：雨（自動→ずっと→止める）　R：基準点を決め直す　M：音　E：マウス＝視点　C：カメラをつなぎ直す</div>
+<button id="bview" style="margin:8px 0">見るだけ（全画面）にする　［F］</button>
+<div class="row">
+<div class="card">
+<h2 style="margin-top:0">決めた設定</h2>
+<table id="settings"></table>
+</div>
+<div>
+<div class="card">
+<canvas id="map" width="640" height="560"></canvas>
+<p class="mut" style="margin:6px 0 0">上から見た図（資料 shinkansen_car.py の座標）。白い線＝画面（仮想の窓 95.2cm）、水色＝今の頭から見える範囲。</p>
+</div>
+<div class="card" style="margin-top:14px">
+<label><input type="checkbox" id="sway"> 頭を自動でゆらす（立体の確かめ）</label>
+<label><input type="checkbox" id="move" checked> 電車を走らせる</label>
+<label>画面の向き（進む向きから窓側へ）<span id="yawv"></span><input type="range" id="yaw" min="0" max="60" step="1" value="29"></label>
+<label>画面の上下の向き（下へ）<span id="pitv"></span><input type="range" id="pit" min="0" max="20" step="1" value="8"></label>
+<label>横の視野（12/07 本番の新幹線と同じ 100.4°（16:9 の時・縦 68.0°）。前の基準 104°＝?fov=104、実寸の窓は 52°）<span id="fovv"></span><input type="range" id="fov" min="40" max="120" step="0.1" value="100.4"></label>
+<button id="b0">頭を真ん中に</button><button id="b1">左へ 25cm</button><button id="b2">右へ 25cm</button>
+</div>
+</div>
+</div>
+<div class="card" style="margin-top:16px">
+<h2 style="margin-top:0">車窓の調節（層ごと）</h2>
+<p class="mut" style="margin:0 0 8px">背景は「画・動画を入れる」で高品質の物に差し替える（横に長い画が向く。左右の端がつながる画だと継ぎ目が出ない）。値はこのブラウザに残る。「今の値を写す」で設定を書き出して資料に貼る。</p>
+<button id="tparl">頭を左右に 25cm 振って層のずれを見る</button><button id="tcopy">今の値を写す</button><button id="treset">初めの値に戻す</button>
+<div id="tune"></div>
+<textarea id="tout" rows="4" style="width:100%;margin-top:8px;background:#0b111b;color:var(--tx);border:1px solid var(--line);border-radius:5px;font:12px monospace" placeholder="ここに今の値（JSON）が出る"></textarea>
+</div>
+</main>
+<!-- 12/05：見るだけの形でも隠れないよう main の外に置く -->
+<button id="camstat" type="button" aria-label="カメラをつなぎ直す"></button>
+<!-- 本番の新幹線と同じ部品（src/train_orbit.js・src/train_apps.js が使う） -->
+<canvas id="gl"></canvas>
+<div class="hud" id="tl"><b>VISION</b><span>TRANSIT MODE · CAR 07 · SEAT 3A</span></div>
+<div class="hud" id="tr"><b id="clock">--:--</b>NEXT <i>7TH WARD</i> · 04 MIN</div>
+<div class="hud" id="bl"><div id="link">HOME LINK</div><div id="txlog"></div></div>
+<div class="hud" id="hint"></div>
+<div class="hud" id="toast"></div>
+<div id="cam"><div class="bar"><span><b>DRONE CAM</b> · <span id="camtitle">-</span></span><span><i class="rec">LIVE</i> &nbsp;<button id="camclose" aria-label="close">×</button></span></div>
+  <div class="feed"><canvas id="camgl"></canvas><video id="camvid" playsinline muted></video>
+    <div class="hudc"><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i><i class="rt"></i>
+      <div class="tl2">RELAY 03 · ATELIER</div><div class="tr2">BATT<i class="bat"></i></div><div class="bl2">DIST <span id="camdist">--</span> · LAT <span id="camlat">--</span></div><div class="br2" id="camtime">--:--:--</div></div></div>
+  <div id="camctl"></div></div>
+<div id="tuner" class="hidden"></div>
+<div id="tuner" class="hidden"></div>
+<div id="ui"><b>新幹線個室 2127</b>　両手のひらをかざすとホイール（TALK・MUSIC・MAP）<br>
+Q ホイール ・ Space 止める ・ ← → 速さ ・ W 天気 ・ H 文字を消す ・ F 全画面<br>D 計測表示 ・ E マウス＝視点 ・ C カメラ再接続 ・ R 基準点 ・ M 音</div>
+<button id="wheelbtn" type="button" aria-label="ホイールを出す・しまう">WHEEL</button><div id="wtoast" role="status"></div>
+<script>window.VIEW_DEFAULT=true;</script>
+<script>/* 質感の画（docs/visual/ref_1204 の質感画から作った 色 _c・凹凸 _n・粗さ _r） */window.TEXB64={"carpet_c":"assets/train/shinkansen2127/carpet_c.jpg","carpet_n":"assets/train/shinkansen2127/carpet_n.jpg","carpet_r":"assets/train/shinkansen2127/carpet_r.jpg","lacquer_c":"assets/train/shinkansen2127/lacquer_c.jpg","lacquer_n":"assets/train/shinkansen2127/lacquer_n.jpg","lacquer_r":"assets/train/shinkansen2127/lacquer_r.jpg","leather_c":"assets/train/shinkansen2127/leather_c.jpg","leather_n":"assets/train/shinkansen2127/leather_n.jpg","leather_r":"assets/train/shinkansen2127/leather_r.jpg","quilt_c":"assets/train/shinkansen2127/quilt_c.jpg","quilt_n":"assets/train/shinkansen2127/quilt_n.jpg","quilt_r":"assets/train/shinkansen2127/quilt_r.jpg","steel_c":"assets/train/shinkansen2127/steel_c.jpg","steel_n":"assets/train/shinkansen2127/steel_n.jpg","steel_r":"assets/train/shinkansen2127/steel_r.jpg","suede_c":"assets/train/shinkansen2127/suede_c.jpg","suede_n":"assets/train/shinkansen2127/suede_n.jpg","suede_r":"assets/train/shinkansen2127/suede_r.jpg"};</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Tracker } from './src/tracking.js';
+import { createOperatorGuidance } from './src/operator_guidance.js';
+
+// ===== 設定（資料に書く値と同じ） =====
+const S = {
+  screenW: 0.952, screenH: 0.536,       // REGZA 43型の表示面（m）
+  screenDist: 0.968,                    // 目から画面まで（水平）。実寸。12/05 からは下の「横の視野」で仮の距離に置き換える（基準 104°→0.372m）
+  fovDeg: 100.4,                        // 12/07 本番の新幹線（train_shinkansen.html）と同じ横の視野（16:9 で横 100.4°・縦 68.0°）。前は 104°（12/05 の決め。?fov=104 で戻る）
+  eye: [1.08, 0.48, 1.20],   // 12/04：窓から離す（0.76→0.48。ガラスまで 0.64m→0.92m）              // 座った目（shinkansen_car.py の CAM_LOC。目の高さ 1.2m）
+  yawDeg: 29, pitchDeg: -8,  // 12/04：27°→33°→29°（あやとの決め：29°・8° が基準）                           // 画面の向き：進む向き(-x)から窓側(+y)へ
+  head: { x: 0.25, y: 0.15, z: 0.20 },  // 頭の動きの幅（1:1）
+  floorStory: 7, storyH: 3.3,           // 車窓はビルの7階くらい
+  speed: 25,                            // m/s（90km/h）
+};
+const TRAIN_FLOOR_Z = (S.floorStory - 1) * S.storyH;   // 地面から電車の床まで 19.8m
+const WY = 1.40, X0 = -1.80, X1 = 1.80, YS = 0.52;   // 12/04：席も窓から離す（0.80→0.52）
+
+// ===== 本物の質感画（Blender と同じ物）を先に読み込む =====
+const TIMG = {};
+await Promise.all(Object.entries(window.TEXB64).map(([k, u]) => new Promise(r => { const i = new Image(); i.onload = () => { TIMG[k] = i; r(); }; i.src = u; })));
+function ptex(k, rx = 1, ry = 1, srgb = false) { const t = new THREE.Texture(TIMG[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
+
+// ===== 描画の土台 =====
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, +(new URLSearchParams(location.search).get('pr') || 1)));   // 12/05 軽く：倍率は 1 まで（?pr で上げられる）
+renderer.toneMapping = new URLSearchParams(location.search).has('plate') || new URLSearchParams(location.search).has('old') ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;   // 12/05：立体の部屋は Blender と同じ AgX
+renderer.domElement.id = 'c'; view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05080f);
+scene.fog = new THREE.FogExp2(0x0a1222, 0.0065);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.18;
+const camera = new THREE.PerspectiveCamera();
+camera.matrixAutoUpdate = true;
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.1, 1.0);   // 12/05 昼：車内に白いもやがかぶらないよう、強い光の周りだけにじませる
+composer.addPass(bloom); composer.addPass(new OutputPass());
+const smaa = new URLSearchParams(location.search).get('aa') === '0' ? null : new SMAAPass(1, 1); if (smaa) composer.addPass(smaa);   // 12/05 午後：細い手すりや枠のギザギザをならす
+// ===== 12/06 色の仕上げ（手本：暗い所は黒く沈み、光る物だけが浮く）=====
+const LookShader = {
+  uniforms: { tDiffuse: { value: null }, uK: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: [
+    'uniform sampler2D tDiffuse; uniform float uK; varying vec2 vUv;',
+    'void main() {',
+    '  vec3 c0 = texture2D( tDiffuse, vUv ).rgb, c = c0;',
+    '  c = max( c - 0.035, 0.0 ) / 0.965;                                  // 黒を締める（灰色に浮いた影を沈める）',
+    '  vec3 sc = c * c * ( 3.0 - 2.0 * c ); c = mix( c, sc, 0.45 );          // 中間を S 字に（光る物が前に出る）',
+    '  float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );',
+    '  float sh = 1.0 - smoothstep( 0.0, 0.42, l );',
+    '  c *= mix( vec3( 1.0 ), vec3( 0.80, 0.96, 1.10 ), sh );               // 影は青緑へ（手本の夜の色）',
+    '  c = mix( vec3( l ), c, 1.0 + 0.12 * smoothstep( 0.35, 0.9, l ) );     // 明るい光だけ色を少し濃く',
+    '  gl_FragColor = vec4( mix( c0, c, uK ), 1.0 );',
+    '}'].join('\n'),
+};
+const lookK = +(new URLSearchParams(location.search).get('look') ?? 1);
+if (lookK > 0) { const look = new ShaderPass(LookShader); look.uniforms.uK.value = lookK; composer.addPass(look); }
+// ===== 12/05 午後 写真らしさ（あやと「もっとCGぽくない質感に全体的にならないかな？」）=====
+// CG は画素が完全にきれいすぎる。本物のカメラやガラス越しの像に必ずある、細かい粒（フィルムの粒）・端のわずかな色のずれ・四隅のかすかな暗さを足す。?film=0 で切る
+const FilmShader = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uGrain: { value: 0.028 }, uCA: { value: 0.0012 }, uVig: { value: 0.12 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: [
+    'uniform sampler2D tDiffuse; uniform float uTime, uGrain, uCA, uVig; uniform vec2 uRes; varying vec2 vUv;',
+    'float fh( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }',
+    'void main() {',
+    '  vec2 d = vUv - 0.5; float r2 = dot( d, d ); vec2 off = d * r2 * uCA * 4.0;',
+    '  vec3 c = vec3( texture2D( tDiffuse, vUv - off ).r, texture2D( tDiffuse, vUv ).g, texture2D( tDiffuse, vUv + off ).b );',
+    '  c *= 1.0 - uVig * smoothstep( 0.12, 0.55, r2 );',
+    '  vec2 px = floor( vUv * uRes ); float t = floor( uTime * 24.0 );',
+    '  float n = ( fh( px + t * vec2( 37.0, 17.0 ) ) + fh( px * 1.7 + t * vec2( 11.0, 53.0 ) ) - 1.0 );',
+    '  float l = dot( c, vec3( 0.299, 0.587, 0.114 ) );',
+    '  c += n * uGrain * ( 0.55 + 0.45 * ( 1.0 - l ) );',
+    '  gl_FragColor = vec4( c, 1.0 );',
+    '}'].join('\n'),
+};
+const film = new URLSearchParams(location.search).get('film') === '0' ? null : new ShaderPass(FilmShader);
+if (film) { const fr = film.render.bind(film); film.render = (...a) => { film.uniforms.uTime.value = performance.now() / 1000; fr(...a); };
+  film.setSize = (w, h) => film.uniforms.uRes.value.set(w, h); composer.addPass(film); }
+window.__r = { renderer, composer, bloom, scene, camera, get rain() { return renderRainScene; } };   // 確かめ用（重さを測る）
+
+// 資料の座標（x=長さ, y=幅, z=上）をそのまま使う入れ物
+const W = new THREE.Group(); W.rotation.x = -Math.PI / 2; scene.add(W);
+const B = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+// 12/05：どこまでが部屋の物かを見分ける（Blender の層を使う時は、部屋の物を隠して外と雨だけ描く）
+const snap = () => { const a = new Set(); scene.traverse(o => a.add(o)); return a; };
+// ===== 材料 =====
+const mat = {
+  navy: new THREE.MeshStandardMaterial({ color: 0x14254a, roughness: 0.92 }),
+  navyD: new THREE.MeshStandardMaterial({ color: 0x0c1730, roughness: 0.9 }),
+  shell: new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.35, metalness: 0.3 }),
+  rib: new THREE.MeshStandardMaterial({ color: 0x0d1118, roughness: 0.4, metalness: 0.6 }),
+  floor: new THREE.MeshStandardMaterial({ color: 0x070b14, roughness: 0.18, metalness: 0.4 }),
+  table: new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.15, metalness: 0.5 }),
+  cyan: new THREE.MeshBasicMaterial({ color: 0x7fe6ff }),
+  cyanD: new THREE.MeshBasicMaterial({ color: 0x2aa7d6 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x9fd8ff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }),
+  part: new THREE.MeshPhysicalMaterial({ color: 0xbfe6ff, roughness: 0.1, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }),
+  lacq: new THREE.MeshPhysicalMaterial({ color: 0x0b1019, roughness: 0.4, metalness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.25, clearcoatNormalMap: ptex('lacquer_n', 2, 2), clearcoatNormalScale: new THREE.Vector2(0.15, 0.15) }),
+  trim: new THREE.MeshStandardMaterial({ color: 0x8794a6, roughness: 1, roughnessMap: ptex('steel_r', 4, 4), normalMap: ptex('steel_n', 4, 4), normalScale: new THREE.Vector2(0.3, 0.3), metalness: 1 }),
+  suede: new THREE.MeshPhysicalMaterial({ map: ptex('suede_c', 2, 2, true), normalMap: ptex('suede_n', 2, 2), normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.95, color: 0xd8e2ff, sheen: 0.8, sheenColor: new THREE.Color(0x5a78b8), sheenRoughness: 0.7 }),
+  smoke: new THREE.MeshPhysicalMaterial({ color: 0x163038, roughness: 0.04, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.6 }),
+  ceil: new THREE.MeshStandardMaterial({ color: 0x0c111a, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }),
+  cup: new THREE.MeshPhysicalMaterial({ color: 0xe8f6ff, roughness: 0.02, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
+};
+function add(geo, m, x, y, z, parent = W) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; }
+const RB = (sx, sy, sz, r = 0.04) => new RoundedBoxGeometry(sx, sy, sz, 4, Math.min(r, sx / 2.01, sy / 2.01, sz / 2.01));
+const BX = (sx, sy, sz) => new THREE.BoxGeometry(sx, sy, sz);
+
+const SNAP1 = snap();
+// ===== ガラスの管（車両の奥まで続く） =====
+const TUBE_X0 = -120, TUBE_X1 = 30;
+const prof = [];   // 断面 (y, z)
+{ const c = 0.2, a = 1.2, wallTop = 1.3, b = 1.25;
+  prof.push([c + a, 0]);
+  for (let i = 0; i <= 24; i++) { const t = (i / 24) * Math.PI; prof.push([c + a * Math.cos(t), wallTop + b * Math.sin(t)]); }
+  prof.push([c - a, 0]); }
+{ // 管の面：窓（ガラス）は床から 約2.05m まで。天井は背景と合わせにくいので窓にしない（12/04）
+  const mk = (pp, m) => { const pos = [], idx = [];
+    pp.forEach(([y, z]) => { pos.push(TUBE_X0, y, z, TUBE_X1, y, z); });
+    for (let i = 0; i < pp.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return add(g, m, 0, 0, 0); };
+  const GI = 6;   // prof[0..6]＝床から窓の上の端（z≈2.05）まで
+  mk(prof.slice(0, GI + 1), mat.glass);
+  mk(prof.slice(GI), mat.ceil);
+  add(BX(TUBE_X1 - TUBE_X0, 0.03, 0.03), mat.rib, (TUBE_X0 + TUBE_X1) / 2, prof[GI][0], prof[GI][1]);   // 窓の上の端の縁
+  // 弓形の骨（1.8m ごと）
+  const pts = prof.map(([y, z]) => new THREE.Vector3(0, y, z));
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const rg = new THREE.TubeGeometry(curve, 64, 0.022, 6, false);
+  for (let x = TUBE_X0; x <= TUBE_X1; x += 1.8) add(rg, mat.rib, x, 0, 0);
+  // 天井の細い光の線（2本）と、床の壁ぎわの光
+  for (const y of [0.05, 0.55]) add(BX(TUBE_X1 - TUBE_X0, 0.012, 0.006), mat.cyan, (TUBE_X0 + TUBE_X1) / 2, y, 2.535);
+  add(BX(TUBE_X1 - TUBE_X0, 0.01, 0.004), mat.cyan, (TUBE_X0 + TUBE_X1) / 2, WY - 0.03, 0.004);
+  add(BX(TUBE_X1 - TUBE_X0, 0.01, 0.004), mat.cyanD, (TUBE_X0 + TUBE_X1) / 2, -0.98, 0.004);
+  // 床
+  add(BX(TUBE_X1 - TUBE_X0, 2.4, 0.02), mat.floor, (TUBE_X0 + TUBE_X1) / 2, 0.2, -0.01);
+}
+// ガラスの雨のすじ（窓側の面に重ね、後ろへ流す）
+const rainTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  for (let i = 0; i < 110; i++) { const x = Math.random() * 512, y = Math.random() * 256, l = 8 + Math.random() * 40; const a = 0.15 + Math.random() * 0.5;
+    const gr = g.createLinearGradient(x, y, x + l, y + l * 0.06); gr.addColorStop(0, `rgba(170,230,255,0)`); gr.addColorStop(1, `rgba(170,230,255,${a})`);
+    g.strokeStyle = gr; g.lineWidth = 1 + Math.random() * 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + l * 0.06); g.stroke();
+    g.fillStyle = `rgba(200,240,255,${a})`; g.beginPath(); g.arc(x + l, y + l * 0.06, 1.2, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 1.4); return t; })();
+const rainMat = new THREE.MeshBasicMaterial({ map: rainTex, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+{ const g = new THREE.PlaneGeometry(TUBE_X1 - TUBE_X0, 1.3); const o = add(g, rainMat, (TUBE_X0 + TUBE_X1) / 2, WY - 0.005, 0.65); o.rotation.x = Math.PI / 2; }
+
+const SNAP2 = snap();
+// ===== 窓ガラスの雨（12/05・手本 Dcg3XUszxGA：暗い窓枠、ガラスの粒にピント、青緑の街の光を拾う） =====
+const sceneRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+const RAIN_U = { uScene: { value: sceneRT.texture }, uRes: { value: new THREE.Vector2(4, 4) }, uTime: { value: 0 }, uRain: { value: 0 }, uWet: { value: 0 }, uFog: { value: 0 },
+  uSlant: { value: 0.9 }, uSize: { value: 1 }, uRefr: { value: 1 }, uGlint: { value: 1 }, uTrav: { value: 0 }, uFocus: { value: 1 }, uGrade: { value: 1 } };
+const rainGlassMat = new THREE.ShaderMaterial({
+  uniforms: RAIN_U, toneMapped: false, depthWrite: true, side: THREE.DoubleSide,
+  vertexShader: `varying vec2 vP; void main(){ vP = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+precision highp float;
+uniform sampler2D uScene; uniform vec2 uRes; uniform float uTime, uRain, uWet, uFog, uSlant, uSize, uRefr, uGlint, uTrav, uFocus, uGrade;
+varying vec2 vP;   // m（x＝長さ、y＝床からガラスに沿った高さ）
+// 手本 Dcg3XUszxGA：ピントはガラス、奥は柔らかくぼける／細かい粒がとても多く明るい所の前で光る／縦に波打って伸びる細い水の筋／青緑一色に赤ひとつ
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec3 still(vec2 p, float cell, float amount, float seed){
+  vec2 q = p / cell; vec2 id = floor(q); vec2 f = fract(q) - 0.5;
+  float r1 = h21(id + seed), r2 = h21(id + seed + 17.7), r3 = h21(id + seed + 31.1);
+  float on = step(r1, amount);
+  vec2 c = (vec2(r2, r3) - 0.5) * 0.55;
+  float rad = mix(0.14, 0.40, r3 * r3) * mix(0.45, 1.0, amount);
+  vec2 d = (f - c) * vec2(1.0, 0.9); float l = length(d);
+  float m = smoothstep(rad, rad * 0.72, l) * on;
+  return vec3(d / rad * m, m);
+}
+// 水の筋：上から細い道が伸び、先に大粒。道は波打ち、ところどころ粒がつながる
+vec4 rivulet(vec2 p, float t, float amount, float seed){
+  vec2 fd = normalize(vec2(-uSlant, -1.0)); /* 12/05：進む向きと逆へなびく（前は逆だった） */ vec2 pr = vec2(-fd.y, fd.x);
+  vec2 q = vec2(dot(p, pr), dot(p, fd));
+  float w = 0.042 * uSize;
+  float col = floor(q.x / w); float rc = h21(vec2(col, seed)), rc2 = h21(vec2(col, seed + 5.1));
+  float on = step(rc, amount * 0.85);
+  float wob = sin(q.y * 7.0 + rc * 20.0) * 0.16 + sin(q.y * 19.0 + rc2 * 9.0) * 0.07 + sin(q.y * 53.0 + rc * 3.0) * 0.025;
+  float fxm = (fract(q.x / w) - 0.5 - wob - (rc2 - 0.5) * 0.35) * w;   // 道の真ん中からの横のずれ（m）
+  float seg = 1.9 * uSize, sp = mix(0.10, 0.30, fract(rc * 7.1)) * (0.5 + 0.7 * amount);
+  float d = mod(t * sp + rc * 11.0 - q.y, seg);                          // 先の大粒から後ろ（上）への長さ
+  float ds = d < seg * 0.5 ? d : d - seg;
+  float trailLen = seg * mix(0.35, 0.8, rc2);
+  // 先の大粒
+  vec2 dl = vec2(fxm / (0.0072 * uSize), ds / ((ds > 0.0 ? 0.014 : 0.009) * uSize));
+  float hm = smoothstep(1.0, 0.72, length(dl)) * on;
+  // 道（後ろほど細く、粒が途切れ途切れにつながる）
+  float k = clamp(d / trailLen, 0.0, 1.0);
+  float tw = (0.0030 * (1.0 - k) + 0.0009) * uSize;
+  float bead = 0.6 + 0.4 * sin(d * 140.0 + rc * 30.0);
+  float tm = smoothstep(tw * bead, tw * bead * 0.5, abs(fxm)) * step(0.0, d) * step(d, trailLen) * on * (1.0 - k * 0.6);
+  float tn = clamp(fxm / max(tw * bead, 1e-4), -1.0, 1.0) * tm;
+  vec2 n = vec2(dl.x, dl.y * 0.6) * hm + vec2(tn, 0.0) * 0.8;
+  float wet = step(0.0, d) * step(d, trailLen * 1.15) * smoothstep(0.012, 0.004, abs(fxm)) * on;   // 通った所は粒が払われる
+  return vec4(n.x * pr + n.y * fd, max(hm, tm), wet);
+}
+vec3 blurAt(vec2 uv, float rpx){
+  if (rpx < 0.6) return textureLod(uScene, uv, 0.0).rgb;
+  float lod = max(0.0, log2(rpx / 5.0));
+  vec3 s = textureLod(uScene, uv, lod).rgb * 0.25; float ws = 0.25;
+  for (int i = 0; i < 14; i++) { float a = float(i) * 2.39996; float r = sqrt((float(i) + 0.5) / 14.0);
+    vec3 c = textureLod(uScene, uv + vec2(cos(a), sin(a)) * r * rpx / uRes, lod).rgb;
+    float wg = 1.0 + dot(c, vec3(0.6));             // 明るい所ほど丸くにじむ（ぼけの玉）
+    s += c * wg; ws += wg; }
+  return s / ws;
+}
+void main(){
+  vec2 p = vP; float t = uTime;
+  vec4 r1 = rivulet(p, t, uRain, 1.3);
+  vec4 r2 = rivulet(p * 1.31 + 3.7, t * 1.07, uRain * 0.8, 8.9);
+  float clean = 1.0 - max(r1.w, r2.w) * 0.9;
+  vec3 a = still(p, 0.0032 * uSize, uWet * 0.85, 0.0);            // 霧のような細かい粒
+  vec3 b = still(p, 0.0075 * uSize, uWet * 0.72, 9.0);
+  vec3 c = still(p + 0.37, 0.016 * uSize, uWet * 0.28 * (0.4 + 0.6 * uRain), 21.0);
+  vec2 n = (a.xy * a.z * 0.5 + b.xy * b.z * 0.8 + c.xy * c.z) * clean + r1.xy + r2.xy * 0.8;
+  float m = clamp(max(max(a.z * 0.7, b.z) * clean, max(max(r1.z, r2.z), c.z * clean)), 0.0, 1.0);
+  vec2 uv = gl_FragCoord.xy / uRes;
+  // ピントはガラス：濡れているほど奥がぼける
+  float foc = uFocus * clamp(max(uRain, uWet * 0.75), 0.0, 1.0);
+  float rpx = foc * 0.016 * uRes.y;
+  vec3 bg = blurAt(uv, rpx) * (1.0 - 0.2 * foc);
+  // 粒の中：奥の景色が小さくひっくり返って、くっきり集まって見える
+  vec3 dc = textureLod(uScene, uv - n * 0.07 * uRefr, 0.3).rgb * 1.45;
+  vec3 col = mix(bg, dc, m);
+  float ln = length(n);
+  col *= 1.0 - 0.5 * smoothstep(0.5, 1.0, ln) * m;                          // 粒のふちは暗い
+  vec3 nn = normalize(vec3(n, 0.5));
+  float sp = pow(max(dot(nn, normalize(vec3(-0.3, 0.6, 0.75))), 0.0), 48.0) * m;
+  col += vec3(0.55, 0.95, 1.0) * sp * 0.4 * uGlint;                          // 車内の水色の線を拾う
+  // 曇り：下の方ほど白っぽく
+  float fog = uFog * (1.0 - m) * (0.55 + 0.45 * smoothstep(1.6, 0.1, p.y));
+  col = mix(col, blurAt(uv, rpx + 10.0) * 0.8 + vec3(0.008, 0.016, 0.022), fog * 0.6);
+  // 色味：青緑一色に寄せ、黒を締める。赤だけは残す
+  float wetAmt = clamp(max(uRain, uWet * 0.8), 0.0, 1.0) * uGrade;
+  float lum = dot(col, vec3(0.25, 0.6, 0.15));
+  vec3 teal = vec3(0.22, 0.95, 0.85) * pow(lum, 1.08) * 1.15;
+  float red = smoothstep(0.08, 0.3, col.r - max(col.g, col.b));
+  col = mix(col, teal, 0.55 * wetAmt * (1.0 - red));
+  col = max(col - 0.004 * wetAmt, 0.0);
+  gl_FragColor = vec4(col, 1.0);
+}`,
+});;
+let rainGlass;
+{ // 窓のガラスと同じ形を 4mm 内側に、UV を m で作る
+  const c = 0.2, a = 1.2, wallTop = 1.3, bb = 1.25, pp = [[c + a, 0]];
+  for (let i = 0; i <= 5; i++) { const t = (i / 24) * Math.PI; pp.push([c + a * Math.cos(t), wallTop + bb * Math.sin(t)]); }
+  const X0t = -120, X1t = 30, pos = [], uvs = [], idx = []; let acc = 0;
+  pp.forEach(([y, z], i) => { if (i) acc += Math.hypot(y - pp[i - 1][0], z - pp[i - 1][1]); const k = 0.004 / 1.2, yy = y - (y - c) * k, zz = z - Math.max(0, z - wallTop) * k;
+    pos.push(X0t, yy - (i === 0 ? 0.004 : 0), zz, X1t, yy - (i === 0 ? 0.004 : 0), zz); uvs.push(X0t, acc, X1t, acc); });
+  for (let i = 0; i < pp.length - 1; i++) { const q = i * 2; idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
+  rainGlass = add(g, rainGlassMat, 0, 0, 0); rainGlass.renderOrder = 5;
+}
+// 雨の時間割（12/07 いつも雨）：小雨 → 強まる → 強い雨 → 弱まる → 小雨…（秒。つまみの「くり返しの長さ」で伸び縮み）。ガラスはいつも濡れている
+const RAIN_PH = [['小雨', 20], ['強まる', 10], ['強い雨', 30], ['弱まる', 15]];
+const ease = (k) => k * k * (3 - 2 * k);
+function rainState(t) {
+  if (V.rainMode === 1) return { rain: 1, wet: 1, fog: 0.6, name: '強い雨（ずっと）' };
+  if (V.rainMode === 2) return { rain: 0, wet: 0, fog: 0, name: '止めている' };
+  const tot = RAIN_PH.reduce((a, p) => a + p[1], 0) * V.rainCycle; let x = (t % tot) / V.rainCycle;
+  for (let i = 0; i < RAIN_PH.length; i++) { const [nm, d] = RAIN_PH[i]; if (x < d) { const k = ease(x / d);
+      if (i === 0) return { rain: 0.35, wet: 1, fog: 0.45, name: nm };
+      if (i === 1) return { rain: 0.35 + 0.65 * k, wet: 1, fog: 0.45 + 0.15 * k, name: nm };
+      if (i === 2) return { rain: 1, wet: 1, fog: 0.6, name: nm };
+      return { rain: 1 - 0.65 * k, wet: 1, fog: 0.6 - 0.15 * k, name: nm }; }
+    x -= d; }
+  return { rain: 0.35, wet: 1, fog: 0.45, name: '小雨' };
+}
+let RS = { rain: 0, wet: 0, fog: 0, name: '' };
+function renderRainScene() {   // 雨のガラスを隠して、その奥の景色を1回描く
+  renderer.getDrawingBufferSize(RAIN_U.uRes.value);
+  const w = RAIN_U.uRes.value.x, h = RAIN_U.uRes.value.y; if (sceneRT.width !== w || sceneRT.height !== h) sceneRT.setSize(w, h);
+  const rm = window.__room3d, rv = rm?.visible;   // 12/05 軽く：窓の奥に部屋は映らないので、この描画では部屋を描かない
+  if (rm) rm.visible = false;
+  rainGlass.visible = false; renderer.setRenderTarget(sceneRT); renderer.render(scene, camera); renderer.setRenderTarget(null); rainGlass.visible = true;
+  if (rm) rm.visible = rv;
+  window.__envUpd?.();   // 12/05 昼：つやの映り込みの元（周りの写し）を数コマごとに新しくする
+}
+
+const SNAP3 = snap();
+// ===== 個室の区切り（ガラス。奥の個室も同じ形で続く） =====
+for (let k = 0; k < 12; k++) {
+  const x = X0 - k * 3.6;
+  const p = add(BX(0.012, WY + 0.32, 2.3), mat.part, x, (WY - 0.32) / 2, 1.15); p.renderOrder = 2;
+  add(BX(0.02, 0.02, 2.3), mat.rib, x, -0.32, 1.15);
+  add(BX(0.02, WY + 0.32, 0.012), mat.cyanD, x, (WY - 0.32) / 2, 0.02);
+}
+{ const p = add(BX(0.012, WY + 0.32, 2.3), mat.part, X1, (WY - 0.32) / 2, 1.15); }
+for (const x of [X1, ...Array.from({ length: 12 }, (_, k) => X0 - k * 3.6)]) {
+  add(BX(0.03, 0.03, 2.05), mat.trim, x, WY - 0.03, 1.025);
+  add(BX(0.035, WY + 0.32, 0.05), mat.lacq, x, (WY - 0.32) / 2, 0.025);
+}
+const carpetTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#0a1122'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) { const v = 10 + Math.random() * 22; g.fillStyle = 'rgb(' + (v * 0.6 | 0) + ',' + (v * 0.8 | 0) + ',' + (v * 1.6 | 0) + ')'; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); }
+  g.strokeStyle = 'rgba(70,120,170,0.18)'; for (let y = 0; y < 256; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(50, 2); return t; })();
+add(new THREE.PlaneGeometry(X1 - (X0 - 12 * 3.6), WY + 0.32), new THREE.MeshStandardMaterial({ map: ptex('carpet_c', 39, 1.4, true), normalMap: ptex('carpet_n', 39, 1.4), roughness: 1, color: 0xc8d4f0 }), (X1 + X0 - 12 * 3.6) / 2, (WY - 0.32) / 2, 0.002);
+// ===== 画面に入らない所（12/04：頭を動かした時・後で向きを変えた時のため） =====
+const frost = new THREE.MeshPhysicalMaterial({ color: 0x1a2a40, roughness: 0.55, metalness: 0, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
+function plateTex(txt) { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#061018'; g.fillRect(0, 0, 128, 64); g.strokeStyle = '#7fe6ff'; g.lineWidth = 2; g.strokeRect(3, 3, 122, 58);
+  g.fillStyle = '#bff3ff'; g.font = 'bold 34px "Yu Gothic UI",sans-serif'; g.textAlign = 'center'; g.fillText(txt, 64, 45);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function screenTex() { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 512, 256); gr.addColorStop(0, '#04121c'); gr.addColorStop(1, '#0a2436'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+  g.strokeStyle = 'rgba(127,230,255,0.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(30, 200); for (let x = 30; x < 480; x += 10) g.lineTo(x, 200 - 60 * Math.sin(x / 70) - x / 8); g.stroke();
+  g.fillStyle = '#cfefff'; g.font = '28px "Yu Gothic UI",sans-serif'; g.fillText('NEO TOKYO LINE  7F', 30, 50); g.font = '20px sans-serif'; g.fillStyle = '#7fe6ff'; g.fillText('次は 空の駅 ・ 3分', 30, 86);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const screenMat = new THREE.MeshBasicMaterial({ map: screenTex(), toneMapped: false });
+const warmDisc = new THREE.MeshBasicMaterial({ color: 0xffe2b8, toneMapped: false });
+const redLine = new THREE.MeshBasicMaterial({ color: 0xff3b5c, toneMapped: false });
+const vent = new THREE.MeshStandardMaterial({ color: 0x05070b, roughness: 0.9 });
+for (let k = -1; k < 12; k++) {
+  const xa = k < 0 ? X1 : X0 - k * 3.6, xb = k < 0 ? X0 : xa - 3.6, xm = (xa + xb) / 2;   // 1つの個室（k=-1 が自分の個室）
+  // 通路側の壁：霧ガラスの板を金属の枠で区切り、下は黒い蹴込みに光の線
+  add(BX(xa - xb, 0.012, 2.05), frost, xm, -0.32, 1.15).renderOrder = 1;
+  add(BX(xa - xb, 0.04, 0.14), mat.lacq, xm, -0.32, 0.07);
+  add(BX(xa - xb, 0.006, 0.006), mat.cyanD, xm, -0.296, 0.145);
+  add(BX(xa - xb, 0.04, 0.04), mat.lacq, xm, -0.32, 2.17);
+  add(BX(xa - xb, 0.006, 0.006), mat.cyanD, xm, -0.296, 2.145);                              // 壁の上の細い光の線
+  // 引き戸（個室の真ん中）：金属の枠・縦の取っ手・席の番号の光る札
+  const dx = xm, dw = 0.82;
+  add(BX(dw, 0.025, 0.025), mat.trim, dx, -0.30, 0.15); add(BX(dw, 0.025, 0.025), mat.trim, dx, -0.30, 2.06);
+  for (const sx of [1, -1]) add(BX(0.025, 0.025, 1.91), mat.trim, dx + sx * dw / 2, -0.30, 1.105);
+  add(BX(0.02, 0.03, 0.42), mat.trim, dx + dw / 2 - 0.08, -0.27, 1.05);                    // 取っ手
+  const pl = add(new THREE.PlaneGeometry(0.16, 0.08), new THREE.MeshBasicMaterial({ map: plateTex(`${7 + k * 0}${'ABCDEFGHJKLMN'[k + 1]}`), toneMapped: false }), dx, -0.345, 1.62); pl.rotation.x = Math.PI / 2;   // 通路から読む札
+  // 天井：席の上のあたたかい小さな灯り2つ・吹き出し口・赤い表示の線（見本 L2 の奥の赤い光）
+  for (const sx of [0.95, -1.28]) { const d = add(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 32), warmDisc, xa - (X1 - sx), YS, 2.505); d.rotation.x = Math.PI / 2; }
+  add(BX(1.2, 0.05, 0.01), vent, xm, -0.05, 2.53);
+  add(BX(0.5, 0.03, 0.008), redLine, xb + 0.02, 0.3, 2.52);
+  add(new THREE.SphereGeometry(0.018, 16, 8), mat.lacq, xm + 0.6, 0.3, 2.53);           // 見張りの小さな目（センサー）
+}
+// 自分の席の通路側：小さな物入れの台（上に光る操作盤とカップ置き）
+{ const cx = 0.95, cy = -0.12;
+  add(RB(0.52, 0.26, 0.56, 0.03), mat.lacq, cx, cy, 0.28);
+  add(BX(0.52, 0.006, 0.006), mat.trim, cx, cy + 0.13, 0.555);
+  const pnl = add(new THREE.PlaneGeometry(0.22, 0.12), screenMat, cx + 0.08, cy, 0.562); pnl.rotation.z = Math.PI / 2;   // 席に座った人から読める向き
+  add(new THREE.TorusGeometry(0.04, 0.004, 6, 32), mat.trim, cx - 0.14, cy, 0.562);
+  add(BX(0.4, 0.004, 0.004), mat.cyanD, cx, cy + 0.131, 0.08); }
+// カメラの後ろ（自分の個室の後ろの仕切り X1）：薄い案内の画面と、ガラスの荷物棚
+{ const sc = add(new THREE.PlaneGeometry(0.5, 0.25), screenMat, X1 - 0.025, 1.08, 1.78); sc.rotation.y = -Math.PI / 2; sc.rotation.z = 0;
+  sc.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
+  add(BX(0.02, 0.54, 0.29), mat.lacq, X1 - 0.012, 1.08, 1.78);
+  add(BX(0.36, WY + 0.2, 0.012), mat.part, X1 - 0.18, (WY - 0.32) / 2 + 0.05, 2.15);         // 荷物棚（ガラス）
+  add(BX(0.36, 0.012, 0.012), mat.trim, X1 - 0.18, WY - 0.14, 2.15);
+  add(BX(0.012, WY + 0.2, 0.012), mat.cyanD, X1 - 0.36, (WY - 0.32) / 2 + 0.05, 2.145); }
+
+// ===== 向かい合わせの席（資料どおり：自分 x=0.95 で進む向き、向かい x=-1.28 で後ろ向き（資料の -0.95 から 33cm 後ろへ）） =====
+// キルトの模様（色と凹凸）を絵で作る。1枚でダイヤ2つ分、つなぎ目なし
+const quilt = (() => {
+  const N = 256, H = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N, a = u + v, b = u - v + 1;
+    const fa = a - Math.floor(a) - 0.5, fb = b - Math.floor(b) - 0.5;
+    const d = Math.max(Math.abs(fa), Math.abs(fb)) / 0.5;           // 0＝ふくらみの中心、1＝縫い目
+    H[y * N + x] = Math.max(0, 1 - Math.pow(d, 3)) * (d > 0.94 ? 0.6 : 1);
+  }
+  const mk = (fn) => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); const im = g.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = (y * N + x) * 4, [r, gg, bb] = fn(x, y); im.data[p] = r; im.data[p + 1] = gg; im.data[p + 2] = bb; im.data[p + 3] = 255; }
+    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  const h = (x, y) => H[((y + N) % N) * N + ((x + N) % N)];
+  const color = mk((x, y) => { const k = 0.45 + 0.55 * h(x, y); return [24 * k + 4, 40 * k + 6, 86 * k + 10]; });
+  color.colorSpace = THREE.SRGBColorSpace;
+  const normal = mk((x, y) => { const dx = (h(x + 1, y) - h(x - 1, y)) * 3, dy = (h(x, y + 1) - h(x, y - 1)) * 3; const l = Math.hypot(dx, dy, 1);
+    return [(-dx / l * 0.5 + 0.5) * 255, (dy / l * 0.5 + 0.5) * 255, (1 / l * 0.5 + 0.5) * 255]; });
+  return { color, normal };
+})();
+function leather(rx, ry) {   // キルトの革：色・凹凸・粗さの3枚（1枚でダイヤ2つ分）
+  return new THREE.MeshPhysicalMaterial({ map: ptex('quilt_c', rx, ry, true), normalMap: ptex('quilt_n', rx, ry), normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: ptex('quilt_r', rx, ry), roughness: 1,
+    color: 0xd8e2ff, sheen: 0.5, sheenColor: new THREE.Color(0x4a6aa8), sheenRoughness: 0.45, clearcoat: 0.12, clearcoatRoughness: 0.4 });
+}
+const leatherPlain = new THREE.MeshPhysicalMaterial({ map: ptex('leather_c', 2, 2, true), normalMap: ptex('leather_n', 2, 2), normalScale: new THREE.Vector2(0.6, 0.6), roughnessMap: ptex('leather_r', 2, 2), roughness: 1,
+  color: 0xd8e2ff, sheen: 0.5, sheenColor: new THREE.Color(0x4a6aa8), sheenRoughness: 0.45, clearcoat: 0.12, clearcoatRoughness: 0.4 });
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(127,230,255,0.9)'); gr.addColorStop(0.45, 'rgba(60,170,220,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.55 });
+function seat(x, k, own) {
+  const G = new THREE.Group(); G.position.set(x, YS, 0); W.add(G);
+  const rec = THREE.MathUtils.degToRad(12), deg = THREE.MathUtils.degToRad;
+  // 浮いた台と、床に落ちる柔らかい光
+  add(RB(0.40, 0.40, 0.20, 0.06), mat.lacq, 0, 0, 0.13, G);
+  add(new THREE.PlaneGeometry(0.95, 0.95), glowMat, 0, 0, 0.006, G);
+  // 座面の下の受け皿（殻）と金属の縁
+  add(RB(0.72, 0.80, 0.13, 0.05), mat.lacq, 0, 0, 0.31, G);
+  for (const sy of [1, -1]) add(BX(0.70, 0.007, 0.007), mat.trim, 0, sy * 0.401, 0.37, G);
+  // 座面（キルト）と前の丸いふち
+  add(RB(0.60, 0.62, 0.15, 0.07), leather(3, 3), k * 0.02, 0, 0.45, G);
+  add(RB(0.11, 0.62, 0.13, 0.055), leatherPlain, k * 0.32, 0, 0.43, G);
+  // 背もたれ（後ろへ 12°）
+  const back = new THREE.Group(); back.position.set(-k * 0.30, 0, 0.50); back.rotation.y = -k * rec; G.add(back);
+  add(RB(0.15, 0.60, 0.86, 0.07), leather(4, 3), k * 0.02, 0, 0.47, back);
+  add(RB(0.14, 0.46, 0.22, 0.08), leather(1.5, 2), k * 0.05, 0, 1.03, back);        // 頭の枕
+  add(RB(0.08, 0.86, 1.32, 0.04), mat.lacq, -k * 0.11, 0, 0.63, back);              // 背の殻
+  add(BX(0.007, 0.86, 0.007), mat.cyan, -k * 0.075, 0, 1.29, back);                  // 殻のふちの光
+  for (const sy of [1, -1]) {                                                        // 翼（殻と一体・前のふちは金属）
+    const wg = new THREE.Group(); wg.position.set(-k * 0.02, sy * 0.405, 0.74); wg.rotation.z = -sy * k * deg(10); back.add(wg);
+    add(RB(0.30, 0.07, 0.96, 0.035), mat.lacq, 0, 0, 0, wg);
+    add(BX(0.006, 0.012, 0.96), mat.trim, k * 0.151, sy * 0.03, 0, wg);
+    add(RB(0.20, 0.02, 0.80, 0.01), mat.suede, k * 0.02, -sy * 0.04, 0, wg);         // 翼の内側はスエード
+  }
+  // ひじ掛け（横はスエード、上は革、前に金属のふた）
+  for (const sy of [1, -1]) {
+    add(RB(0.68, 0.11, 0.46, 0.03), mat.suede, 0, sy * 0.42, 0.33, G);
+    add(RB(0.66, 0.14, 0.07, 0.03), leatherPlain, k * 0.01, sy * 0.42, 0.60, G);
+    add(BX(0.66, 0.007, 0.007), mat.trim, k * 0.01, sy * 0.492, 0.575, G);
+    add(RB(0.04, 0.15, 0.10, 0.015), mat.trim, k * 0.345, sy * 0.42, 0.59, G);
+  }
+  if (!own) add(BX(0.09, 0.04, 0.003), mat.cyan, k * 0.24, 0.42, 0.637, G);          // ひじ掛けの小さな操作の光
+  // 足置き（向かいの席だけ）
+  if (!own) { const l = add(RB(0.30, 0.54, 0.08, 0.035), leather(2, 3), k * 0.42, 0, 0.30, G); l.rotation.y = k * deg(58); }
+  return G;
+}
+seat(0.95, -1, true);
+seat(-1.28, +1, false);   // 12/04：資料の -0.95 から 33cm 後ろへ
+
+// ===== 窓ぎわの小さな丸い台（12/04 見本K2：長い机をやめ、直径40cm・床から1本脚。グラス1つだけ） =====
+const TBX = -0.10, TBY = WY - 0.27, TBZ = 0.62;
+{ const T = new THREE.Group(); T.position.set(TBX, TBY, 0); W.add(T); const up = (o) => { o.rotation.x = Math.PI / 2; return o; };
+  // 天板：金属の薄い受けの上に、スモークガラス。ふちに光、ガラスの下に細い光の輪
+  up(add(new THREE.CylinderGeometry(0.205, 0.17, 0.014, 64), mat.trim, 0, 0, TBZ - 0.012, T));
+  up(add(new THREE.CylinderGeometry(0.215, 0.215, 0.012, 64), mat.smoke, 0, 0, TBZ, T));
+  add(new THREE.TorusGeometry(0.215, 0.0035, 8, 96), mat.cyan, 0, 0, TBZ, T);
+  add(new THREE.TorusGeometry(0.13, 0.002, 6, 64), mat.cyanD, 0, 0, TBZ - 0.004, T);
+  // 脚：砂時計のようにくびれた1本の金属の柱（回す形）。くびれに光の輪
+  const prof = [[0, 0], [0.12, 0], [0.125, 0.008], [0.10, 0.02], [0.05, 0.05], [0.024, 0.13], [0.013, 0.31], [0.02, 0.48], [0.045, 0.56], [0.09, 0.598], [0.06, 0.606], [0, 0.606]].map(([r, h]) => new THREE.Vector2(r, h));
+  up(add(new THREE.LatheGeometry(prof, 64), mat.trim, 0, 0, 0, T));
+  add(new THREE.TorusGeometry(0.0145, 0.0022, 6, 32), mat.cyan, 0, 0, 0.31, T);
+  // 床に落ちる光
+  add(new THREE.PlaneGeometry(0.7, 0.7), glowMat, 0, 0, 0.005, T);
+}
+{ const pts = [[0, 0], [0.024, 0], [0.026, 0.004], [0.03, 0.06], [0.034, 0.12], [0.032, 0.12], [0.028, 0.062], [0.022, 0.006], [0, 0.006]].map(([r, h]) => new THREE.Vector2(r, h));
+  const cg = new THREE.LatheGeometry(pts, 32); const c = add(cg, mat.cup, TBX - 0.04, TBY + 0.05, TBZ + 0.007); c.rotation.x = Math.PI / 2;
+  const wg = new THREE.CylinderGeometry(0.027, 0.024, 0.06, 32); const w = add(wg, new THREE.MeshPhysicalMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.25, roughness: 0 }), TBX - 0.04, TBY + 0.05, TBZ + 0.044); w.rotation.x = Math.PI / 2; }
+
+const SNAP4 = snap();
+// ===== 光（薄暗い） =====
+scene.add(new THREE.HemisphereLight(0x3a5a8a, 0x05070c, 0.35));
+const tl = new THREE.SpotLight(0xffd9a8, 6, 4, THREE.MathUtils.degToRad(40), 0.8, 1.5); tl.position.copy(B(0, WY - 0.35, 2.4)); tl.target.position.copy(B(0, WY - 0.35, 0.7)); scene.add(tl, tl.target);
+const cl = new THREE.PointLight(0x6fd8ff, 3.5, 6, 1.6); cl.position.copy(B(0, 0.4, 2.3)); scene.add(cl);
+const sl = new THREE.PointLight(0x8a6cff, 0.6, 5, 1.6); sl.position.copy(B(-1.9, 0.9, 2.3)); scene.add(sl);
+const wl = new THREE.RectAreaLight ? null : null;
+const outL = new THREE.DirectionalLight(0x6aa8ff, 0.5); outL.position.copy(B(-3, 10, 4)); scene.add(outL);
+
+// ===== 外の街（電車の床は地上 19.8m＝ビルの7階。広告は目の高さ） =====
+const CITY = new THREE.Group(); W.add(CITY);
+const GROUND = -TRAIN_FLOOR_Z;
+function facadeTex(seed, warm) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#05070c'; g.fillRect(0, 0, 256, 512);
+  const bays = 16, floors = 32, bw = 256 / bays, fh = 512 / floors;
+  let r = seed; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  for (let f = 0; f < floors; f++) for (let b = 0; b < bays; b++) {
+    const lit = rnd() < 0.42; const t = rnd();
+    g.fillStyle = lit ? (warm ? `rgba(255,${190 + t * 50 | 0},${120 + t * 60 | 0},${0.55 + t * 0.4})` : `rgba(${150 + t * 60 | 0},${210 + t * 40 | 0},255,${0.5 + t * 0.45})`) : 'rgba(30,45,70,0.55)';
+    g.fillRect(b * bw + 4, f * fh + 5, bw - 8, fh - 9);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
+const facades = [0, 1, 2, 3, 4, 5].map(i => facadeTex(17 + i * 91, i % 3 === 0));
+function adTex(i) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  const sets = [['#ff2f8f', '#5b1aff', 'VISION 2127', '未来へ乗りこむ'], ['#00d0ff', '#003a8c', 'NEO TOKYO LINE', '7F 直結'], ['#ffb02e', '#ff3d3d', 'KOI', 'ホログラム水族館'], ['#7dffb5', '#0a5b70', 'AIR TAXI', '空の駅 3分'], ['#c38bff', '#1b1060', 'MUSIC', '今夜のライブ']];
+  const [a, b, t1, t2] = sets[i % sets.length];
+  const gr = g.createLinearGradient(0, 0, 512, 256); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = 'rgba(255,255,255,0.12)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(380 + k * 9, 128, 30 + k * 18, 0, 7); g.fill(); }
+  g.fillStyle = '#fff'; g.font = 'bold 64px "Yu Gothic UI",sans-serif'; g.fillText(t1, 28, 120);
+  g.font = '34px "Yu Gothic UI",sans-serif'; g.fillText(t2, 30, 180);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const ads = [0, 1, 2, 3, 4].map(adTex);
+const CITY_LEN = 520, CITY_FRONT = 80;
+let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+const buildings = [];
+function building(x, side) {
+  const w = 14 + rnd() * 20, d = 14 + rnd() * 16;
+  const near = side > 0 ? 24 + rnd() * 18 : -(20 + rnd() * 16);
+  const y = near + side * d / 2;
+  const h = 34 + rnd() * 70;          // 電車（地上20m）より高い → 目の高さはビルの中ほど
+  const tex = facades[(rnd() * facades.length) | 0].clone(); tex.needsUpdate = true;
+  tex.repeat.set(Math.max(w, d) / 48, h / (32 * S.storyH)); tex.offset.x = rnd();
+  const m = new THREE.MeshStandardMaterial({ color: 0x0a0e16, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.55, roughness: 0.6, metalness: 0.2 });
+  const o = add(BX(w, d, h), m, x, y, GROUND + h / 2, CITY);
+  const grp = [o];
+  // 線路に向いた面の、目の高さの広告（いくつかの建物だけ）
+  if (rnd() < 0.7) {
+    const aw = Math.min(w * 0.8, 6 + rnd() * 8), ah = aw * 0.5;
+    const am = new THREE.MeshBasicMaterial({ map: ads[(rnd() * ads.length) | 0], toneMapped: false });
+    const p = add(new THREE.PlaneGeometry(aw, ah), am, x, near - side * 0.05, 1.2 + (rnd() - 0.5) * 1.2, CITY);
+    p.rotation.x = side > 0 ? Math.PI / 2 : -Math.PI / 2; grp.push(p);
+  }
+  // 縦長の広告
+  if (rnd() < 0.25) {
+    const p = add(new THREE.PlaneGeometry(2.2, 9), new THREE.MeshBasicMaterial({ map: ads[(rnd() * ads.length) | 0], toneMapped: false }), x + w * 0.35, near - side * 0.06, 1.2, CITY);
+    p.rotation.x = side > 0 ? Math.PI / 2 : -Math.PI / 2; grp.push(p);
+  }
+  buildings.push({ grp, w });
+  return w;
+}
+for (const side of [1, -1]) { let x = CITY_FRONT; while (x > CITY_FRONT - CITY_LEN) { const w0 = 12 + rnd() * 22; x -= 3 + rnd() * 6 + (side > 0 ? 14 + rnd() * 30 : 0); building(x - w0 / 2, side); x -= w0; } }   // 12/04：窓側はすき間を広げ、背景の板が見えるように
+// 遠くの高い建物（奥行き）
+for (let i = 0; i < 80; i++) { const side = rnd() < 0.6 ? 1 : -1; const h = 80 + rnd() * 160, w = 20 + rnd() * 30;
+  const tex = facades[i % facades.length].clone(); tex.needsUpdate = true; tex.repeat.set(w / 48, h / (32 * S.storyH));
+  const m = new THREE.MeshStandardMaterial({ color: 0x080b12, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.6 });
+  const o = add(BX(w, w, h), m, CITY_FRONT - rnd() * CITY_LEN, side * (70 + rnd() * 160), GROUND + h / 2, CITY); buildings.push({ grp: [o], w, far: true }); }
+// 地面（足もとのガラスから見える）
+const groundTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
+  g.fillStyle = '#05080f'; g.fillRect(0, 0, 1024, 1024); let r = 9; const Rn = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 1024; i += 128) { g.fillStyle = '#0d1624'; g.fillRect(i, 0, 18, 1024); g.fillRect(0, i, 1024, 18);
+    for (let k = 0; k < 1024; k += 24) { g.fillStyle = Rn() < 0.5 ? 'rgba(255,190,120,0.9)' : 'rgba(150,210,255,0.8)'; g.fillRect(i + 2, k, 3, 3); g.fillRect(k, i + 2, 3, 3); } }
+  for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(' + (Rn() < 0.4 ? '255,200,140' : '140,200,255') + ',' + (0.2 + Rn() * 0.5) + ')'; g.fillRect(Rn() * 1024, Rn() * 1024, 2, 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6000 / 160, 6000 / 160); t.anisotropy = 8; return t; })();
+add(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0x0a0f18, roughness: 0.4, metalness: 0.3, emissive: 0xffffff, emissiveMap: groundTex, emissiveIntensity: 0.5 }), -1000, 0, GROUND - 0.03);
+// 道路の光の帯（地上）
+add(BX(4000, 14, 0.1), new THREE.MeshBasicMaterial({ color: 0x0b1626 }), 0, 0, GROUND);
+
+// ===== 車窓の層（12/04：インスタの手本 DfppNNJBL-3・Dcg3XUszxGA などから） =====
+// 外を距離で6つに分け、どれも本当の距離に置く。頭を動かすと近い層ほど大きくずれ、層が浮いて見える（視差）。
+//  L0 ガラス面 0.6m：雨のすじ・車内の光の映り込み
+//  L1 近い骨組み 4〜15m：高架の柱と梁。速く流れ、いちばん立体が分かる
+//  L2 ホログラム 10〜40m：ガラスと街の間に浮く光の魚（広告「KOI ホログラム水族館」）
+//  L3 近いビルと目の高さの広告 24〜42m（上で作った物）
+//  L4 地上の道 地上19.8m 下：車の光。足もとのガラスから見える
+//  L5 背景の板 60〜800m：高品質の画・動画に差し替える。距離どおりの速さで流れる
+const VDEF = {
+  speed: 90, fog: 0.0065, exposure: 0.85, bloom: 0.3, env: 0.12,   // 12/05：Blender の座った目・広角の暗めの雰囲気に寄せた
+  rain: 0.1, refl: 0.25,
+  rainMode: 0, rainMax: 1, rainCycle: 1, rainSlant: 0.35, rainFocus: 1, rainGrade: 1, rainSize: 1, rainRefr: 1, rainFog: 1, rainGlint: 1,
+  nearOn: true, nearDist: 7, nearGap: 26,
+  holoOn: true, holoDist: 18, holoSize: 1, holoBright: 1,
+  bldOn: true, adsOn: true, farOn: true, roadOn: true,
+  bgOn: true, bgDist: 260, bgTop: 180, bgBottom: -10, bgTexW: 700, bgBright: 1, bgBlur: 0, bgHaze: 0.25, bgPar: 1, bgTint: '#ffffff',
+};
+const LS = 'vision2127_window_v1';
+let V = Object.assign({}, VDEF);
+try { Object.assign(V, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) {}
+
+// --- L5 背景の板（差し替え用。初めは仮の街並みを描く） ---
+function placeholderBg() {
+  const c = document.createElement('canvas'); c.width = 4096; c.height = 1024; const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 0, 1024); sky.addColorStop(0, '#03060d'); sky.addColorStop(0.55, '#0b1a2e'); sky.addColorStop(1, '#16304a');
+  g.fillStyle = sky; g.fillRect(0, 0, 4096, 1024);
+  let r = 11; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (const [lay, top, col, lit] of [[0, 0.3, '#0a1424', 0.22], [1, 0.12, '#070d18', 0.38]]) {
+    let x = 0; while (x < 4096) { const w = 30 + R() * 120, h = (top + R() * 0.4) * 1024;
+      g.fillStyle = col; g.fillRect(x, 1024 - h, w, h);
+      for (let yy = 1024 - h + 6; yy < 1020; yy += 9) for (let xx = x + 4; xx < x + w - 4; xx += 7) if (R() < lit) { g.fillStyle = R() < 0.3 ? 'rgba(255,200,140,0.8)' : 'rgba(150,215,255,0.75)'; g.fillRect(xx, yy, 3, 4); }
+      if (R() < 0.12) { g.fillStyle = ['#ff2f8f', '#00d0ff', '#ffb02e'][(R() * 3) | 0]; g.fillRect(x + w * 0.3, 1024 - h + 20, w * 0.4, 30); }
+      x += w + R() * 10; } }
+  g.fillStyle = 'rgba(255,255,255,0.35)'; g.font = '28px sans-serif'; g.fillText('仮の背景（ここを高品質の画・動画に差し替える）', 40, 60);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+const BG_LEN = 4400, BG_XC = -2000;
+const bgU = { map: { value: placeholderBg() }, off: { value: 0 }, rep: { value: 1 }, bright: { value: 1 }, blur: { value: 0 }, haze: { value: 0.25 },
+  hazeCol: { value: new THREE.Color(0x0a1222) }, tint: { value: new THREE.Color(1, 1, 1) } };
+const bgMat = new THREE.ShaderMaterial({ uniforms: bgU, depthWrite: false, fog: false,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D map; uniform float off, rep, bright, blur, haze; uniform vec3 hazeCol, tint; varying vec2 vUv;
+    void main(){ vec2 uv = vec2(vUv.x * rep + off, vUv.y); vec3 c = vec3(0.0);
+      for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) c += texture2D(map, uv + vec2(float(i) / rep, float(j)) * blur * 0.0015).rgb;
+      c = c / 25.0 * tint * bright; c = mix(c, hazeCol, haze); gl_FragColor = vec4(c, 1.0); }` });
+const bgMesh = add(new THREE.PlaneGeometry(BG_LEN, 1), bgMat, BG_XC, 0, 0); bgMesh.rotation.x = Math.PI / 2; bgMesh.renderOrder = -10;
+let bgVideo = null;
+function loadBg(file) {
+  const url = URL.createObjectURL(file);
+  if (bgVideo) { bgVideo.pause(); bgVideo = null; }
+  if (file.type.startsWith('video')) {
+    bgVideo = document.createElement('video'); Object.assign(bgVideo, { src: url, loop: true, muted: true, playsInline: true }); bgVideo.play();
+    const t = new THREE.VideoTexture(bgVideo); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; bgU.map.value = t;
+  } else new THREE.TextureLoader().load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; bgU.map.value = t; });
+}
+
+// --- L1 近い骨組み（高架の柱と梁） ---
+const NEAR = new THREE.Group(); W.add(NEAR);
+const NEAR_LEN = 520;
+const nearMat = new THREE.MeshStandardMaterial({ color: 0x0b0f16, roughness: 0.5, metalness: 0.5 });
+const lampR = new THREE.MeshBasicMaterial({ color: 0xff3b5c, toneMapped: false }), lampC = new THREE.MeshBasicMaterial({ color: 0x7fe6ff, toneMapped: false });
+function buildNear() {
+  NEAR.clear();
+  const y = WY + V.nearDist;
+  for (let x = CITY_FRONT; x > CITY_FRONT - NEAR_LEN; x -= V.nearGap) {
+    const g = new THREE.Group(); g.position.x = x; NEAR.add(g);
+    add(BX(0.9, 0.9, TRAIN_FLOOR_Z + 7), nearMat, 0, y, GROUND + (TRAIN_FLOOR_Z + 7) / 2, g);            // 柱
+    add(BX(0.7, 22, 0.9), nearMat, 0, y + 10, 6.4, g);                                                   // 上を横切る梁
+    add(BX(0.06, 0.06, 1.2), lampR, 0.46, y - 0.46, 5.2, g);
+    add(BX(0.04, 21, 0.04), lampC, -0.36, y + 10, 5.92, g);
+  }
+}
+
+// --- L2 ホログラム（ガラスと街の間に浮く光の魚・光の輪） ---
+const HOLO = new THREE.Group(); W.add(HOLO);
+function koiTex(hue) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  g.globalCompositeOperation = 'lighter';
+  const body = g.createRadialGradient(230, 128, 10, 230, 128, 170); body.addColorStop(0, `hsla(${hue},100%,85%,0.95)`); body.addColorStop(0.5, `hsla(${hue},100%,60%,0.55)`); body.addColorStop(1, `hsla(${hue},100%,50%,0)`);
+  g.fillStyle = body; g.beginPath(); g.ellipse(230, 128, 165, 58, 0, 0, 7); g.fill();
+  g.fillStyle = `hsla(${hue + 20},100%,70%,0.35)`;
+  g.beginPath(); g.moveTo(390, 128); g.quadraticCurveTo(470, 40, 505, 60); g.quadraticCurveTo(460, 128, 505, 196); g.quadraticCurveTo(470, 216, 390, 128); g.fill();   // 尾びれ
+  g.beginPath(); g.moveTo(200, 80); g.quadraticCurveTo(250, 10, 300, 78); g.fill();          // 背びれ
+  g.strokeStyle = 'rgba(200,245,255,0.5)'; g.lineWidth = 1.2; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(230, 128, 160 - i * 16, 54 - i * 5, 0, 0, 7); g.stroke(); }   // 走査線の輪
+  g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(95, 112, 7, 0, 7); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const koiT = [koiTex(22), koiTex(190), koiTex(330)];
+const holoMats = []; const HOLO_GAP = 45;
+const holos = [];
+function buildHolo() {
+  HOLO.clear(); holos.length = 0; holoMats.length = 0;
+  let r = 5; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 7; i++) {
+    const m = new THREE.MeshBasicMaterial({ map: koiT[i % 3], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: V.holoBright });
+    holoMats.push(m);
+    const s = (5 + R() * 4) * V.holoSize;
+    const p = add(new THREE.PlaneGeometry(s, s / 2), m, CITY_FRONT - 50 - i * HOLO_GAP + R() * 12, WY + V.holoDist + R() * 8, 1.5 + R() * 6, HOLO);
+    p.rotation.x = Math.PI / 2; p.rotation.y = (R() < 0.5 ? 0 : Math.PI);
+    holos.push({ p, z0: p.position.z, ph: R() * 6 });
+  }
+}
+
+// --- L4 地上の道（車の光） ---
+const ROAD = new THREE.Group(); W.add(ROAD);
+const cars = [];
+{ add(BX(4000, 16, 0.05), new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 0.25, metalness: 0.3 }), 0, 13, GROUND + 0.05, ROAD);
+  const dash = new THREE.MeshBasicMaterial({ color: 0x3a5878 });
+  for (let x = CITY_FRONT; x > CITY_FRONT - 520; x -= 12) { const o = add(BX(4, 0.15, 0.02), dash, x, 13, GROUND + 0.09, ROAD); cars.push({ o, v: 0, dash: true }); }
+  const wht = new THREE.MeshBasicMaterial({ color: 0xfff1d6, toneMapped: false }), red = new THREE.MeshBasicMaterial({ color: 0xff2a3a, toneMapped: false });
+  let r = 3; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) { const fwd = R() < 0.5; const o = add(BX(0.9, 0.5, 0.18), fwd ? red : wht, CITY_FRONT - R() * 520, fwd ? 10 : 16, GROUND + 0.6, ROAD); cars.push({ o, v: (fwd ? -1 : 1) * (8 + R() * 8) }); }
+}
+
+// --- L0 ガラスの映り込み（天井の光の線と台の輪を、窓の面で折り返した位置に薄く置く） ---
+const REFL = new THREE.Group(); W.add(REFL);
+const reflMat = new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false });
+for (const y of [0.05, 0.55]) add(BX(TUBE_X1 - TUBE_X0, 0.012, 0.006), reflMat, (TUBE_X0 + TUBE_X1) / 2, 2 * WY - y, 2.535, REFL);
+add(BX(0.006, 0.82, 0.006), reflMat, 0.95 + 0.075, 2 * WY - YS, 1.80, REFL);
+
+// --- 値を場面に当てる ---
+let builtNear = '', builtHolo = '';
+function applyV() {
+  S.speed = V.speed / 3.6;
+  scene.fog.density = V.fog; scene.environmentIntensity = V.env; renderer.toneMappingExposure = (renderer.toneMapping === THREE.AgXToneMapping ? Math.pow(2, +(new URLSearchParams(location.search).get('expo') || 0.55)) : V.exposure) * (window.__platesOn ? +(new URLSearchParams(location.search).get('outk') || 1) : 1); bloom.strength = V.bloom;
+  rainMat.opacity = V.rain; reflMat.opacity = V.refl;
+  const nk = `${V.nearDist}|${V.nearGap}`; if (nk !== builtNear) { buildNear(); builtNear = nk; }
+  const hk = `${V.holoDist}|${V.holoSize}`; if (hk !== builtHolo) { buildHolo(); builtHolo = hk; }
+  NEAR.visible = V.nearOn; HOLO.visible = V.holoOn; ROAD.visible = V.roadOn;
+  holoMats.forEach(m => m.opacity = V.holoBright);
+  for (const b of buildings) { if (b.far) b.grp[0].visible = V.farOn; else { b.grp[0].visible = V.bldOn; b.grp.slice(1).forEach(o => o.visible = V.adsOn); } }
+  bgMesh.visible = V.bgOn;
+  const h = V.bgTop - V.bgBottom; bgMesh.scale.y = h; bgMesh.position.set(BG_XC, V.bgDist, GROUND + V.bgBottom + h / 2);
+  bgU.rep.value = BG_LEN / V.bgTexW; bgU.bright.value = V.bgBright; bgU.blur.value = V.bgBlur; bgU.haze.value = V.bgHaze; bgU.tint.value.set(V.bgTint);
+}
+function stepLayers(dt) {
+  bgU.off.value -= S.speed * V.bgPar * dt / V.bgTexW;
+  groundTex.offset.x -= S.speed * dt / 160;
+  for (const g of NEAR.children) { g.position.x += S.speed * dt; if (g.position.x > CITY_FRONT + 20) g.position.x -= Math.ceil(NEAR_LEN / V.nearGap) * V.nearGap; }
+  for (const h of holos) { h.p.position.x += S.speed * dt; if (h.p.position.x > CITY_FRONT + 30) h.p.position.x -= holos.length * HOLO_GAP; h.p.position.z = h.z0 + Math.sin(T * 0.7 + h.ph) * 0.4; }
+  for (const c of cars) { c.o.position.x += (S.speed + c.v) * dt; if (c.o.position.x > CITY_FRONT + 20) c.o.position.x -= 520; if (c.o.position.x < CITY_FRONT - 520) c.o.position.x += 520; }
+}
+
+// ===== 12/05 部屋は Blender の層（座った目・14mm から Cycles で焼いた画と、画素ごとの位置） =====
+// 殻（shell）＝Blender の画そのもの。奥（back）＝建物だけ（席・台を消した画）。頭を動かして席のふちの後ろがのぞくと、奥の層が見える
+// 窓のガラスの所は透けていて、奥に three.js の街と窓の雨が見える。画は Blender で光と色を仕上げ済みなので、そのまま出す（トーンマップしない）
+const PLATE_DIR = 'assets/train/shinkansen2127/plate/';
+// ===== 12/05 部屋は本物の立体（Blender の形）＋焼き付けた光 =====
+const ROOM_DIR = 'assets/train/shinkansen2127/room/', BAKE_RANGE = 8;
+const USE3D = !new URLSearchParams(location.search).has('plate');
+const ROOM3D = new THREE.Group(); ROOM3D.userData.keep = true;
+async function loadRoom3D() {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');   // 12/05 軽く：OBJ（文字）→ GLB（数値のまま）
+  const GLB = new GLTFLoader(), L = { loadAsync: async (u) => (await GLB.loadAsync(u.replace(/.obj$/, '.glb'))).scene }, tl = new THREE.TextureLoader();
+  // 焼いた画は「x を 0〜BAKE_RANGE に縮めて 1/2.2 乗」で詰めてある → 光の強さに戻して、そのまま出す（光は Blender で計算済み）
+  const bakedMat = (tex) => { const m = new THREE.MeshBasicMaterial({ map: tex, fog: false });   // 霧はかけない（光は焼き付け済み）
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  diffuseColor.rgb *= pow( sampledDiffuseColor.rgb, vec3( 2.2 ) ) * ${BAKE_RANGE.toFixed(1)};
+#endif`); };
+    return m; };
+  // ===== 12/05 昼 つや（映り込み）はその場で描く =====
+  // 材質の名前（先頭）→ つやの具合。color は金属の色（金属でない物は黒＝拡散は焼いた光だけ）
+  const ROOM_SPEC = [
+    ['tex_steel',     { color: 0xb9c2ce, metal: 1, rough: 0.2, env: 1.0 }],    // 手すり・枠・台の脚・ひじ掛けの縁：磨いた鋼
+    ['ceiling_inlay', { color: 0x30363f, metal: 0.85, rough: 0.28, env: 1.0 }],
+    ['tex_lacquer',   { rough: 0.05, env: 1.6 }],                               // つやのある黒（ピアノの黒）
+    ['aisle_floor',   { rough: 0.12, env: 1.4 }],
+    ['frost_panel',   { rough: 0.25, env: 0.8, frost: true }],                  // 霧ガラスの板：その場で光らせる（下の FROST）
+    ['rib',           { rough: 0.28, env: 1.2 }],
+    ['ceiling_panel', { rough: 0.36, env: 1.0 }],
+    ['ceiling_arc',   { rough: 0.32, env: 1.0 }],
+    ['sensor_dome',   { rough: 0.06, env: 1.5 }], ['screen', { rough: 0.08, env: 1.2 }],
+    ['tex_leather',   { rough: 0.56, env: 0.5 }], ['tex_quilt', { rough: 0.64, env: 0.28 }],   // 12/05 午後：つやを鈍く（つるつるの樹脂に見えた）。足置きの灰色のもやは映り込みだった
+    ['tex_suede',     { rough: 1.0, env: 0.45, sheen: [0.04, 0.06, 0.10], spec: 0.04 }],
+    ['wall_liner',    { rough: 0.45, env: 0.6 }], ['window_reveal', { rough: 0.3, env: 0.15 }],   // 12/06 第2版：窓の内張りと、窓の内側のふち
+    ['suitcase_shell', { rough: 0.3, env: 1.0 }], ['tablet_ui', { rough: 0.06, env: 1.0 }], ['book_cover', { rough: 0.6, env: 0.25 }],             // スエード：斜めから見た時に毛が光るビロードの光
+  ];
+  const specOf = (n) => (ROOM_SPEC.find(([k]) => (n || '').startsWith(k)) || [])[1];
+  // ===== 12/05 午後 近くで見た時の細かい質感（あやと「もっと電車内をrealよりに解像度高くいろいろできないか試してみてくれる？」）=====
+  // 焼いた画は 1 画素がおよそ数 mm なので、近くで見ると布も革もじゅうたんものっぺりする。毛・しぼ・ヘアラインのような 数 mm の模様は、
+  // 画を大きくしても足りないので、その場で描く（世界の座標の 3D ノイズ。UV が要らない）。画素より細かくなった模様は消して、ちらつかせない
+  // ?nodetail で切る（前と比べる用）
+  const DETAIL = [['tex_carpet', 1], ['tex_suede', 2], ['tex_leather', 3], ['tex_quilt', 4], ['tex_steel', 5], ['coat_wool', 2]];   // 12/06：上着のウールもスエードと同じ毛
+  const DET_ON = !new URLSearchParams(location.search).has('nodetail');
+  const kindOf = (n) => DET_ON ? (DETAIL.find(([k]) => (n || '').startsWith(k)) || [])[1] : undefined;
+  const DET_GLSL = `
+varying vec3 vWp;
+float dh3( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+float dvn( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( mix( dh3( i ), dh3( i + vec3( 1, 0, 0 ) ), f.x ), mix( dh3( i + vec3( 0, 1, 0 ) ), dh3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+              mix( mix( dh3( i + vec3( 0, 0, 1 ) ), dh3( i + vec3( 1, 0, 1 ) ), f.x ), mix( dh3( i + vec3( 0, 1, 1 ) ), dh3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
+// 模様の細かさ s（1m あたりの数）が画素より細かくなるほど 0 にする（ちらつき防止）
+float daa( float s ) { return clamp( 1.6 - length( fwidth( vWp ) ) * s * 1.4, 0.0, 1.0 ); }
+// 高さ（-0.5〜0.5 くらい）
+float detH() {
+#if DET_KIND == 1
+  // 12/07 ループの列：12mm おきの溝（少しうねる）と、列の中に 3mm ほどの粒が並ぶ
+  float r = vWp.z / 0.012 + ( dvn( vWp * 30.0 ) - 0.5 ) * 0.8;
+  float row = smoothstep( 0.0, 0.55, abs( fract( r ) - 0.5 ) * 2.0 );            // 溝で 0、列の背で 1
+  float loops = dvn( vec3( vWp.x * 330.0, floor( r ) * 7.3, vWp.y * 330.0 ) );   // 列ごとにずれた粒
+  return ( row * 0.48 * daa( 85.0 ) + ( loops * 0.3 + dvn( vWp * 900.0 ) * 0.15 ) * daa( 330.0 ) ) - 0.5 * ( 0.48 * daa( 85.0 ) + 0.45 * daa( 330.0 ) );
+#elif DET_KIND == 2
+  return ( dvn( vWp * 700.0 ) * 0.7 + dvn( vWp * 1600.0 ) * 0.3 - 0.5 ) * daa( 700.0 );
+#elif DET_KIND == 3
+  float g = dvn( vWp * 260.0 ); return ( g * g * 1.6 - 0.5 ) * daa( 260.0 );
+#elif DET_KIND == 4
+  float g = dvn( vWp * 320.0 ); return ( g * g * 1.6 - 0.5 ) * daa( 320.0 );
+#else
+  return 0.0;
+#endif
+}
+// 色の濃さの揺らぎ（1 のまわり）
+float detAlbedo( float h ) {
+#if DET_KIND == 1
+  return 1.0 + 0.7 * h + 0.22 * ( dvn( vWp * 18.0 ) - 0.5 )       // じゅうたん：毛の粒と、踏まれたむら
+       + ( 0.60 * ( dvn( vWp * 70.0 ) - 0.5 ) + 0.40 * ( dvn( vWp * 150.0 ) - 0.5 ) ) * daa( 70.0 );   // 12/07 織りのむら（1〜2cm）
+#elif DET_KIND == 2
+  return 1.0 + 0.32 * h + 0.14 * ( dvn( vWp * 14.0 ) - 0.5 );      // スエード：細かい毛と、なでた跡のむら
+#elif DET_KIND == 3 || DET_KIND == 4
+  return 1.0 + 0.05 * h + 0.06 * ( dvn( vWp * 9.0 ) - 0.5 );      // 革：しぼと、ゆるいむら
+#else
+  return 1.0;
+#endif
+}
+`;
+  const DET_STD = `
+// 面の向きを、高さ h（m）の傾きでずらす（Mikkelsen の bump。UV が要らない）
+vec3 detNormal( vec3 n, float h ) {
+  vec3 vp = - vViewPosition; vec3 dpx = dFdx( vp ), dpy = dFdy( vp );
+  float hx = dFdx( h ), hy = dFdy( h );
+  vec3 r1 = cross( dpy, n ), r2 = cross( n, dpx ); float det = dot( dpx, r1 );
+  vec3 g = sign( det ) * ( hx * r1 + hy * r2 );
+  return normalize( abs( det ) * n - g );
+}
+float detRough() {
+#if DET_KIND == 5
+  return 0.8 + 0.45 * dvn( vWp * 70.0 ) + 0.15 * dvn( vWp * 9.0 );   // 鋼：指の跡やふき跡のような、つやのむら（映り込みが一様でなくなる）
+#elif DET_KIND == 3 || DET_KIND == 4
+  return 0.92 + 0.16 * ( detH() + 0.5 );                             // 革：しぼの谷ほどつやが鈍い
+#else
+  return 1.0;
+#endif
+}
+`;
+  const DET_BUMP = { 1: 0.0011, 3: 0.00016, 4: 0.00012 };   // 12/07 じゅうたんの列の溝は 1mm ほど   // 強いと石やしっくいに見えた   // しぼの深さ（m）
+  const detCache = new Map();
+  // m：元の材質（焼いた光だけの MeshBasic か、つやのある MeshStandard）。key ごとに 1 つ作って使い回す
+  const withDetail = (make, kind, key) => {
+    if (detCache.has(key)) return detCache.get(key);
+    const m = make(); const ob = m.onBeforeCompile; const bump = (DET_BUMP[kind] || 0).toFixed(5);
+    m.onBeforeCompile = (sh, r) => { ob.call(m, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n  vWp = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      sh.fragmentShader = '#define DET_KIND ' + kind + '\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\n' + DET_GLSL + (m.isMeshStandardMaterial ? DET_STD : ''));
+      if (m.isMeshStandardMaterial) {
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp( roughnessFactor * detRough(), 0.03, 1.0 );')
+          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  float dH = detH(); normal = detNormal( normal, dH * ' + bump + ' );')
+          .replace('#include <lights_fragment_begin>', '  totalEmissiveRadiance *= detAlbedo( dH );\n#include <lights_fragment_begin>');
+      } else {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= detAlbedo( detH() );');
+      }
+    };
+    m.customProgramCacheKey = () => 'det' + kind + ':' + key;
+    detCache.set(key, m); return m;
+  };
+  const ENV = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const cubeCam = new THREE.CubeCamera(0.03, 600, ENV); cubeCam.position.copy(B(0.15, 0.22, 1.2)); scene.add(cubeCam);
+  let face = 0, tick = 0;
+  window.__envUpd = (force) => {   // 周りを写し直す。重いので 4 コマに 1 面ずつ（24 コマで一回り）。遠くの個室は写さない（層 1）
+    if (!force && (++tick & 3)) return;   // 4 コマに 1 面（24 コマ＝約 0.3 秒で一回り）
+    const rv = rainGlass.visible; rainGlass.visible = false;
+    if (force) cubeCam.update(renderer, scene);
+    else {
+      if (cubeCam.coordinateSystem !== renderer.coordinateSystem) { cubeCam.coordinateSystem = renderer.coordinateSystem; cubeCam.updateCoordinateSystem(); }
+      const prev = renderer.getRenderTarget(); ENV.texture.generateMipmaps = face === 5;
+      renderer.setRenderTarget(ENV, face); renderer.render(scene, cubeCam.children[face]); renderer.setRenderTarget(prev);
+      if (face === 5) ENV.texture.needsPMREMUpdate = true;
+      face = (face + 1) % 6;
+    }
+    rainGlass.visible = rv; };
+  const specCache = new Map();
+  const specMat = (tex, sp, key) => { if (specCache.has(key)) return specCache.get(key);
+    const m = new (sp.sheen ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ color: sp.color ?? 0x000000, metalness: sp.metal ?? 0, roughness: sp.rough, emissive: 0xffffff, emissiveMap: tex, envMap: ENV.texture, envMapIntensity: sp.env ?? 1, fog: false });
+    if (sp.sheen) { m.sheen = 1; m.sheenColor.setRGB(...sp.sheen); m.sheenRoughness = 0.42; m.specularIntensity = sp.spec ?? 1; }
+    if (sp.frost) {   // 黒に近いスモークの地に、上下の光の線の近く（高さ 0.16 と 2.05 m から 5cm ほど）だけ光る。面の真ん中まで光らせると、AgX で暗い所が持ち上がって壁一面が灰色に見えた
+      m.emissiveMap = null; m.emissive.set(0x000000); m.color.setRGB(0.010, 0.013, 0.017);
+      m.onBeforeCompile = sh => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWz;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vWz = ( modelMatrix * vec4( transformed, 1.0 ) ).y;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWz;').replace('#include <emissivemap_fragment>', `float fd = max( min( vWz - 0.16, 2.05 - vWz ), 0.0 );   // 上下の光の線からの距離（m）
+  float fg = 0.35 * exp( -fd / 0.05 ) + 0.012;
+  totalEmissiveRadiance = fg * vec3( 0.32, 0.62, 0.80 );`); };
+      specCache.set(key, m); return m; }
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
+  totalEmissiveRadiance *= pow( texture2D( emissiveMap, vEmissiveMapUv ).rgb, vec3( 2.2 ) ) * ${BAKE_RANGE.toFixed(1)};
+#endif`); };
+    specCache.set(key, m); return m; };
+  camera.layers.enable(1);
+  await Promise.all(['room', 'furn', 'far'].map(async name => {
+    const [obj, tex] = await Promise.all([L.loadAsync(ROOM_DIR + name + '.obj'), tl.loadAsync(ROOM_DIR + 'bake_' + name + '.png')]);
+    tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true;
+    const mat = bakedMat(tex);
+    obj.traverse(o => { o.userData.keep = true; if (!o.isMesh) return; o.frustumCulled = false;
+      const sp = name === 'far' ? null : specOf(o.material?.name); const mn = o.material?.name, kd = name === 'far' ? undefined : kindOf(mn);
+      o.material = sp ? (kd ? withDetail(() => specMat(tex, sp, name + ':' + mn), kd, name + ':' + mn) : specMat(tex, sp, name + ':' + mn)) : kd ? withDetail(() => bakedMat(tex), kd, name + ':' + mn) : mat;   // 遠くの個室はつやを足さない（見分けられず、重いだけ）
+      if (name === 'far') o.layers.set(1); });
+    ROOM3D.add(obj);
+  }));
+  // ガラス：材質の名前で見分ける（12/05 仕切りは重なって白く浮いたので、ほんのり見えるだけに薄くした）
+  const GL = {
+    partition_glass: { color: 0x4f7480, opacity: 0.05 }, frost_glass: { color: 0x0a1317, opacity: 0.9 }, smoke_glass: { color: 0x123336, opacity: 0.5 },
+    cup_glass: { color: 0xeaf6ff, opacity: 0.16 }, water: { color: 0xbfe6ff, opacity: 0.22 },
+  };
+  try {
+    const g = await L.loadAsync(ROOM_DIR + 'glass.obj');
+    g.traverse(o => { o.userData.keep = true; if (!o.isMesh) return;
+      const one = (m) => { const k = Object.keys(GL).find(n => (m?.name || '').startsWith(n)) || 'partition_glass'; const c = GL[k];
+      // 12/05 午後「水とかもそうだし」：グラスは透けて、ふちの映り込みだけが光る（本物のガラスは、まっすぐ見る所はほぼ見えず、ふちほど映り込む）。
+      // 水は光を曲げる（後ろの景色が、ふくらんで逆さに見える）。グラスまで曲げると中の水が見えなくなるので、グラスは映り込みだけを足す
+      if (k === 'cup_glass') { o.userData.ro = 6; o.layers.set(1);
+        return new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.02, envMap: ENV.texture, envMapIntensity: 2.2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }); }
+      if (k === 'water') { o.userData.ro = 0; o.layers.set(1);   // 周りの写し（CubeCamera）には写さない（自分を読みながら書かない）
+        // 本当に光を曲げる描き方（transmission）は、部屋をもう一度まるごと描くので 45→11 コマ/秒に落ちた。
+        // 水の後ろは、ほぼ窓の外の街。街は画面と同じ並びの画（RAIN_U.uScene）に毎コマ描いてあるので、それを水の面の向きでずらして読む。
+        // 円柱の水はレンズになり、後ろの景色が左右逆さにふくらんで見える（ふちほど反対側へずらす）。ふちは周りの映り込み
+        return new THREE.ShaderMaterial({ uniforms: { uScene: RAIN_U.uScene, uRes: RAIN_U.uRes, envMap: { value: ENV.texture } }, fog: false,
+          vertexShader: 'varying vec3 vWp, vWn; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; vWn = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+          fragmentShader: ['uniform sampler2D uScene; uniform vec2 uRes; uniform samplerCube envMap; varying vec3 vWp, vWn;',
+            'void main() {',
+            '  vec3 V = normalize( vWp - cameraPosition ); vec3 N = normalize( vWn ); if ( dot( N, V ) > 0.0 ) N = -N;',
+            '  vec3 Nv = normalize( ( viewMatrix * vec4( N, 0.0 ) ).xyz );',
+            '  vec2 uv = gl_FragCoord.xy / uRes - Nv.xy * vec2( 0.026, 0.008 );',
+            '  vec3 refr = textureLod( uScene, uv, 1.0 ).rgb * vec3( 1.0, 1.1, 1.16 );',
+            '  float F = 0.02 + 0.98 * pow( 1.0 - max( dot( -V, N ), 0.0 ), 5.0 );',
+            '  vec3 refl = textureCube( envMap, reflect( V, N ) ).rgb * 0.6;',
+            '  gl_FragColor = vec4( mix( refr, refl, F ) * ( 0.85 + 0.15 * abs( Nv.z ) ), 1.0 );',
+            '}'].join('\n') }); }
+        return new THREE.MeshPhysicalMaterial({ color: c.color, transparent: true, opacity: c.opacity, roughness: k === 'frost_glass' ? 0.6 : 0.05, metalness: 0, envMapIntensity: k === 'frost_glass' ? 0.1 : k === 'partition_glass' ? 0.3 : 0.6, fog: false, depthWrite: false, side: THREE.DoubleSide }); };
+      o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); o.renderOrder = o.userData.ro ?? 3; });
+    ROOM3D.add(g);
+  } catch (e) { console.warn('ガラスの形が読めない', e); }
+  W.add(ROOM3D); window.__room3d = ROOM3D; window.__envUpd(true);
+}
+const plateScene = new THREE.Scene(), PW = new THREE.Group(); PW.rotation.x = -Math.PI / 2; plateScene.add(PW);
+let platesOn = false;
+if (!new URLSearchParams(location.search).has('old')) {
+  try {
+    if (USE3D) await loadRoom3D(); else {
+    const [meta, bin] = await Promise.all([fetch(PLATE_DIR + 'mesh.json').then(r => { if (!r.ok) throw 0; return r.json(); }), fetch(PLATE_DIR + 'mesh.bin').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })]);
+    const all = new Float32Array(bin), cam = new THREE.Vector3(...meta.plate.cam);
+    const tl = new THREE.TextureLoader(); let off = 0;
+    for (const layer of meta.order) {
+      const g = meta[layer], n = g.w * g.h, P = all.subarray(off * 3, (off + n) * 3); off += n;
+      const uv = new Float32Array(n * 2), dist = new Float32Array(n);
+      for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) { const k = j * g.w + i;
+        uv[k * 2] = g.u0 + (g.u1 - g.u0) * i / (g.w - 1); uv[k * 2 + 1] = 1 - (g.v0 + (g.v1 - g.v0) * j / (g.h - 1));
+        dist[k] = Math.hypot(P[k * 3] - cam.x, P[k * 3 + 1] - cam.y, P[k * 3 + 2] - cam.z); }
+      // 殻は、奥行きが大きく跳ぶ所（席のふちと奥の壁の間）の三角を切る → そこから奥の層が見える
+      const idx = [];
+      for (let j = 0; j < g.h - 1; j++) for (let i = 0; i < g.w - 1; i++) {
+        const a = j * g.w + i, b = a + 1, c = a + g.w, d = c + 1;
+        if (layer === 'shell') { const lo = Math.min(dist[a], dist[b], dist[c], dist[d]), hi = Math.max(dist[a], dist[b], dist[c], dist[d]); if (hi / lo > 1.06 && hi - lo > 0.04) continue; }
+        idx.push(a, c, b, b, c, d);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(P.slice(), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+      const map = await tl.loadAsync(PLATE_DIR + 'plate_' + layer + '.png'); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.generateMipmaps = true;
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: true }));
+      m.renderOrder = layer === 'shell' ? 0 : 1;   // 殻を先に描いて奥行きを書く → 奥の層は殻の無い所にだけ出る
+      m.frustumCulled = false; PW.add(m);
+    }
+    }
+    platesOn = !USE3D; window.__platesOn = true; applyV();
+    // three.js の部屋の物（管・区切り・席・台・映り込みのまね）を隠す。外の街・車窓の層・窓の雨は残す
+    const s2 = snap(); const inner = new Set();
+    for (const o of s2) if ((SNAP2.has(o) && !SNAP1.has(o)) || (SNAP4.has(o) && !SNAP3.has(o))) inner.add(o);
+    for (const o of inner) if (o.isMesh || o.isLine || o.isPoints) o.visible = false;
+    REFL.visible = false;
+    // 12/05「車窓は今までの動画をいったん使ってほしい」：three.js の街と車窓の層を消し、train_shinkansen.html と同じ街の動画（50秒のループ）を板にして置く。広告はあとで
+    Object.assign(V, { bgOn: false, nearOn: false, holoOn: false, bldOn: false, adsOn: false, farOn: false, roadOn: false });
+    for (const o of s2) if (!SNAP4.has(o) && !o.userData.keep && (o.isMesh || o.isLine || o.isPoints)) o.visible = false;
+    CITY.visible = false;
+    const QS = new URLSearchParams(location.search);
+    const CITY_KEY = QS.has('oldcity') ? 'city_loop' : QS.has('city1') ? 'city_fwd_loop' : 'city_fwd_loop2';
+    const cityVid = Object.assign(document.createElement('video'), { src: 'assets/train/hq/' + CITY_KEY + '_1080p24.mp4', muted: true, loop: true, playsInline: true, crossOrigin: 'anonymous', preload: 'auto' });
+    cityVid.play().catch(() => addEventListener('pointerdown', () => cityVid.play(), { once: true }));
+    const cityTex = new THREE.VideoTexture(cityVid); cityTex.colorSpace = THREE.SRGBColorSpace; cityTex.wrapS = cityTex.wrapT = THREE.MirroredRepeatWrapping;
+    const CITY_D = +(QS.get('city') || 60), CITY_LUM = +(QS.get('citylum') || .7), CITY_TAN = +(QS.get('cityfov') || 1.25), CITY_PAD = 2.0;
+    const cityW = 2 * CITY_D * CITY_TAN, cityH = cityW * 9 / 16;
+    const cityGeo = new THREE.PlaneGeometry(cityW * CITY_PAD, cityH * CITY_PAD);
+    { const uv = cityGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - .5) * CITY_PAD + .5, (uv.getY(i) - .5) * CITY_PAD + .5); }   // 真ん中は動画そのまま、外側は鏡写し
+    const cityPlane = new THREE.Mesh(cityGeo, new THREE.MeshBasicMaterial({ map: cityTex, fog: false, depthWrite: false, color: QS.get('citytint') === '0' ? new THREE.Color(CITY_LUM, CITY_LUM, CITY_LUM) : new THREE.Color(0.62 * CITY_LUM, 0.74 * CITY_LUM, 1.0 * CITY_LUM) }));   // 12/06：街を夜の青へ（?citytint=0 で元の色）
+    // 向きは今の新幹線と同じ（座った目から窓の向こうの左奥へ。動画の消失点が進む向きに来る）
+    { const e = B(...S.eye), t = B(-0.55, WY + 0.25, 0.90), dir = t.clone().sub(e).normalize(); cityPlane.position.copy(e).addScaledVector(dir, CITY_D); cityPlane.lookAt(e); }
+    cityPlane.renderOrder = -10; scene.add(cityPlane);
+    window.__city = { cityPlane, cityVid };
+  } catch (e) { console.warn('Blender の層が読めないので three.js の部屋で描く', e); }
+}
+function drawPlates() {
+  if (!platesOn) return;
+  const tm = renderer.toneMapping, ac = renderer.autoClear;
+  renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false; renderer.setRenderTarget(null); renderer.clearDepth();
+  renderer.render(plateScene, camera);
+  renderer.toneMapping = tm; renderer.autoClear = ac;
+}
+
+// ===== 画面＝窓の投影（Off-Axis） =====
+const E0 = new THREE.Vector3(...S.eye);
+let yaw = THREE.MathUtils.degToRad(S.yawDeg), pitch = THREE.MathUtils.degToRad(S.pitchDeg);
+const head = new THREE.Vector3(0, 0, 0), headT = new THREE.Vector3(), _sz = new THREE.Vector2();
+function frame() {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const f = new THREE.Vector3(-Math.cos(yaw) * cp, Math.sin(yaw) * cp, sp);
+  const r = new THREE.Vector3(Math.sin(yaw), Math.cos(yaw), 0);
+  const u = new THREE.Vector3().crossVectors(r, f);
+  return { f, r, u };
+}
+function applyCamera() {
+  const { f, r, u } = frame();
+  const C = E0.clone().addScaledVector(f, S.screenDist);
+  // 12/07 本番（train_shinkansen.html の applyEye）と同じ切り方：描く所が 16:9 より横長なら横の視野を保って上下を切り、縦長なら縦を保って左右を切る
+  renderer.getSize(_sz); const vasp = _sz.x / Math.max(1, _sz.y), a0 = S.screenW / S.screenH;
+  let sw = S.screenW, sh = S.screenH; if (vasp > a0) sh = sw / vasp; else sw = sh * vasp;
+  const pa = C.clone().addScaledVector(r, -sw / 2).addScaledVector(u, -sh / 2);
+  const pb = C.clone().addScaledVector(r, sw / 2).addScaledVector(u, -sh / 2);
+  const pc = C.clone().addScaledVector(r, -sw / 2).addScaledVector(u, sh / 2);
+  const E = E0.clone().addScaledVector(r, head.x).addScaledVector(u, head.y).addScaledVector(f, -head.z);
+  const vn = f.clone().negate();
+  const va = pa.clone().sub(E), vb = pb.clone().sub(E), vc = pc.clone().sub(E);
+  const d = -va.dot(vn), n = 0.03, far = 2000;
+  const l = r.dot(va) * n / d, rr = r.dot(vb) * n / d, b = u.dot(va) * n / d, t = u.dot(vc) * n / d;
+  camera.projectionMatrix.makePerspective(l, rr, t, b, n, far);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  const m = new THREE.Matrix4().makeBasis(B(r.x, r.y, r.z), B(u.x, u.y, u.z), B(vn.x, vn.y, vn.z));
+  camera.quaternion.setFromRotationMatrix(m);
+  camera.position.copy(B(E.x, E.y, E.z));
+  const hf = THREE.MathUtils.radToDeg(Math.atan(-r.dot(va) / d) + Math.atan(r.dot(vb) / d));
+  const vf = THREE.MathUtils.radToDeg(Math.atan(-u.dot(va) / d) + Math.atan(u.dot(vc) / d));
+  return { E, hf, vf, d, pa, pb };
+}
+
+// ===== 入力 =====
+// 12/07 本番と同じ：ホイール・TALK・MUSIC を出している間は、マウスのホイールとキーはそちらへ渡す
+const uiBusy = () => !!(window.VisionApps?.isOpen || window.TW?.music?.isOpen || window.TW?.shown);
+view.addEventListener('mousemove', e => { if (uiBusy() || (window.__dbg && !window.__mouseEye?.())) return; const b = view.getBoundingClientRect(); headT.x = ((e.clientX - b.left) / b.width - 0.5) * 2 * S.head.x; headT.y = -((e.clientY - b.top) / b.height - 0.5) * 2 * S.head.y; document.getElementById('sway').checked = false; });
+view.addEventListener('wheel', e => { if (uiBusy()) return; e.preventDefault(); headT.z = THREE.MathUtils.clamp(headT.z + e.deltaY * 0.0005, -S.head.z, S.head.z); }, { passive: false });
+const yawI = document.getElementById('yaw'), yawV = document.getElementById('yawv');
+yawI.oninput = () => { yaw = THREE.MathUtils.degToRad(+yawI.value); yawV.textContent = ` ${yawI.value}°`; }; yawI.oninput();
+const pitI = document.getElementById("pit"), pitV = document.getElementById("pitv");
+pitI.oninput = () => { pitch = -THREE.MathUtils.degToRad(+pitI.value); pitV.textContent = ` ${pitI.value}°`; }; pitI.oninput();
+// 横の視野：画面を仮の距離に置いて広く見せる（頭の動きは同じ 1:1）
+const fovI = document.getElementById('fov'), fovV = document.getElementById('fovv');
+fovI.oninput = () => { S.fovDeg = +fovI.value; S.screenDist = (S.screenW / 2) / Math.tan(THREE.MathUtils.degToRad(S.fovDeg / 2)); fovV.textContent = ` ${fovI.value}°（画面まで仮に ${(S.screenDist * 100).toFixed(1)}cm）`; };
+if (new URLSearchParams(location.search).has('fov')) fovI.value = new URLSearchParams(location.search).get('fov');
+fovI.oninput();
+const setHead = (x) => { document.getElementById('sway').checked = false; headT.set(x, 0, 0); };
+document.getElementById('b0').onclick = () => setHead(0);
+document.getElementById('b1').onclick = () => setHead(-0.25);
+document.getElementById('b2').onclick = () => setHead(0.25);
+// URL で固定（撮影用）: ?hx=0.25&yaw=16&still=1
+const Q = new URLSearchParams(location.search);
+if (Q.has('yaw')) { yawI.value = Q.get('yaw'); yawI.oninput(); }
+if (Q.has('hx') || Q.has('still')) { document.getElementById('sway').checked = false; headT.set(+(Q.get('hx') || 0), +(Q.get('hy') || 0), +(Q.get('hz') || 0)); head.copy(headT); }
+if (Q.has('still')) document.getElementById('move').checked = false;
+
+// ===== 設定の表 =====
+document.getElementById('settings').innerHTML = [
+  ['画面', 'REGZA 43型 95.2 × 53.6cm を、場面の中に実寸の窓として置く'],
+  ['目の基準', '座った目（床から 1.2m・自分の席の上）。画面は目の高さの正面 96.8cm 先'],
+  ['頭の動き', '1:1（左右 ±25・上下 ±15・前後 ±20cm）'],
+  ['視野角', '12/05 の基準：横 約104°・縦 約72°（Blender の「座った目・広角」14mm と同じ距離感。あやとの決め「これぐらいの距離感が完璧」）。画面を目から仮に 37.2cm に置いて出す。実寸の窓どおりなら横 52°（つまみで戻せる）'],
+  ['画面の向き', '進む向き（-x）から窓側へ 29°、下へ 8°（12/04 の基準）。画面の大部分がガラス窓と街になり、向かいの席は左の端に、机の奥半分とグラスが画面の下に入る'],
+  ['物の置き方', 'shinkansen_car.py のまま：自分の席 x=+0.95 進む向き／向かいの席 x=−1.28 後ろ向き（資料の −0.95 から 33cm 後ろ・個室の端の壁ぎわ）／間の窓ぎわに丸い台（直径43cm のスモークガラスの天板・砂時計形の金属の1本脚・ふちとくびれに光の輪・グラス1つ）／窓は右 +y'],
+  ['ガラス', '窓は床から 約2.05m まで（足もとまでガラス・下の壁なし）。天井は窓にしない（背景の映像と合わせにくいため。不透明で光の線）。個室の区切りはガラスで、奥まで見通せる'],
+  ['席の形', '見本L2：ダイヤ柄キルトの紺の革（座面・背・枕・足置き）、黒い漆の殻と翼（前のふちは金属、内側はスエード）、ひじ掛けはスエードと革に金属の縁。向かいの席は正面（こちら）を向く'],
+  ['車窓の層', 'ガラス面（雨・映り込み）／近い骨組み 4〜15m／ホログラム 10〜40m／ビルと広告 24〜42m／地上の道／背景の板 60〜800m（差し替え）。どれも本当の距離に置くので、頭を動かすと近い層ほどずれて浮いて見える'],
+  ['車窓の高さ', `ビルの7階くらい：電車の床は地上 ${TRAIN_FLOOR_Z.toFixed(1)}m（1階 3.3m）、目は地上 約${(TRAIN_FLOOR_Z + 1.2).toFixed(0)}m。ビルは電車より高く、目の高さはビルの中ほど`],
+  ['広告', '線路に向いたビルの面の、目の高さ（座った目の線）に置く'],
+  ['流れる向き', '電車は -x へ進む → 外の物は +x（後ろ）へ流れる。速さ 90km/h（仮）'],
+].map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('');
+
+// ===== 上から見た図 =====
+const map = document.getElementById('map'), mg = map.getContext('2d');
+function drawMap(info) {
+  const Wm = map.width, Hm = map.height; mg.clearRect(0, 0, Wm, Hm);
+  const sc = 120, ox = Wm * 0.55, oy = Hm * 0.60;   // 資料の x は左右（-x＝左＝進む向き）、y は上が窓
+  const P = (x, y) => [ox + x * sc, oy - y * sc];
+  mg.lineWidth = 1;
+  // 管
+  mg.strokeStyle = '#2a4466'; mg.beginPath(); mg.moveTo(...P(-6, 1.4)); mg.lineTo(...P(3, 1.4)); mg.moveTo(...P(-6, -1.0)); mg.lineTo(...P(3, -1.0)); mg.stroke();
+  mg.fillStyle = '#5fd4ff'; mg.font = '13px sans-serif'; mg.fillText('窓（ガラス） +y', ...P(-4.2, 1.48));
+  mg.fillStyle = '#8ea0b6'; mg.fillText('← 進む向き (-x)', ...P(-4.6, -1.25));
+  // 個室の区切り
+  mg.strokeStyle = '#3d5e86'; for (const x of [X1, X0, X0 - 3.6]) { mg.beginPath(); mg.moveTo(...P(x, -0.32)); mg.lineTo(...P(x, 1.4)); mg.stroke(); }
+  mg.beginPath(); mg.moveTo(...P(-6, -0.32)); mg.lineTo(...P(3, -0.32)); mg.stroke();
+  // 席と机
+  mg.fillStyle = '#1d3a6e'; const R = (x, y, w, h) => { const [a, b] = P(x - w / 2, y + h / 2); mg.fillRect(a, b, w * sc, h * sc); };
+  R(0.95, YS, 0.66, 0.84); R(-1.28, YS, 0.66, 0.84);
+  mg.fillStyle = '#9fb6d6'; mg.fillText('自分の席（進む向き）', ...P(0.55, 0.25)); mg.fillText("向かいの席", ...P(-1.7, 0.25));
+  mg.fillStyle = '#2b3a50'; mg.beginPath(); mg.arc(...P(TBX, TBY), 0.2 * sc, 0, 7); mg.fill(); mg.fillStyle = '#9fb6d6'; mg.fillText('丸い台', ...P(TBX - 0.2, TBY - 0.3));
+  // 画面と視野
+  const { E, pa, pb } = info;
+  mg.strokeStyle = '#ffffff'; mg.lineWidth = 3; mg.beginPath(); mg.moveTo(...P(pa.x, pa.y)); mg.lineTo(...P(pb.x, pb.y)); mg.stroke();
+  mg.strokeStyle = 'rgba(95,212,255,0.8)'; mg.lineWidth = 1.2;
+  for (const p of [pa, pb]) { const dx = p.x - E.x, dy = p.y - E.y; mg.beginPath(); mg.moveTo(...P(E.x, E.y)); mg.lineTo(...P(E.x + dx * 6, E.y + dy * 6)); mg.stroke(); }
+  mg.fillStyle = '#5fd4ff'; mg.beginPath(); mg.arc(...P(E.x, E.y), 5, 0, 7); mg.fill();
+}
+
+// ===== 見るだけの形（全画面・16:9 のまま。?view=1 か F キー） =====
+function setViewOnly(on) { document.body.classList.toggle('viewonly', on); if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); setTimeout(() => dispatchEvent(new Event('resize')), 60); }
+document.getElementById('bview').onclick = () => setViewOnly(true);
+let speedK = 1;
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
+  if (k === 'd') document.body.classList.toggle('hud');   // 計測表示（本番の D と同じ）
+  if (uiBusy()) return;   // ホイールやアプリを出している間のキーはそちらへ（本番と同じ）
+  if (k === 'f') { if (!document.body.classList.contains('viewonly')) setViewOnly(true); else document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : document.documentElement.requestFullscreen().catch(() => {}); }
+  if (k === 'h') document.getElementById('ui').classList.toggle('hide');
+  if (k === 'w' || k === 'n') { V.rainMode = (V.rainMode + 1) % 3; toast(['雨：自動でくり返す', '雨：ずっと降る', '雨：止める'][V.rainMode]); }
+  if (e.code === 'Space') { e.preventDefault(); const m = document.getElementById('move'); m.checked = !m.checked; toast(m.checked ? '走る' : '止める'); }
+  if (e.key === 'ArrowRight') { speedK = Math.min(3, speedK + .25); toast(`速さ ×${speedK}`); }
+  if (e.key === 'ArrowLeft') { speedK = Math.max(0, speedK - .25); toast(`速さ ×${speedK}`); } });
+// 見るだけ（全画面）が初めの形。?doc で資料の形（設定の表・上から見た図・つまみ）
+if (!new URLSearchParams(location.search).has('doc') && (new URLSearchParams(location.search).has('view') || window.VIEW_DEFAULT)) document.body.classList.add('viewonly');
+
+// ===== 回す =====
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(w, h); }
+addEventListener('resize', resize); resize();
+const clock = new THREE.Clock(); let T = +(new URLSearchParams(location.search).get('t') || 0);   // ?t=秒 で雨の時刻を決める（撮影用）
+
+// ===== 車窓の調節つまみ =====
+const SPEC = [
+  ['背景の板（差し替え）', [
+    ['bgOn', '見せる'], ['bgDist', '距離', 60, 800, 10, 'm'], ['bgTop', '上の端（地面から）', 40, 600, 10, 'm'], ['bgBottom', '下の端（地面から）', -80, 60, 2, 'm'],
+    ['bgTexW', '画1枚の横の長さ', 100, 3000, 10, 'm'], ['bgPar', '流れの速さ（1＝距離どおり）', 0, 2, 0.05, '倍'], ['bgBright', '明るさ', 0, 3, 0.05, ''],
+    ['bgBlur', 'ぼかし', 0, 6, 0.1, ''], ['bgHaze', '霞（夜の空気に溶かす）', 0, 1, 0.01, ''], ['bgTint', '色味']]],
+  ['近い骨組み（高架の柱と梁）', [['nearOn', '見せる'], ['nearDist', 'ガラスからの距離', 3, 40, 0.5, 'm'], ['nearGap', '間隔', 8, 80, 1, 'm']]],
+  ['ホログラム（浮く光の魚）', [['holoOn', '見せる'], ['holoDist', 'ガラスからの距離', 4, 60, 0.5, 'm'], ['holoSize', '大きさ', 0.3, 3, 0.05, '倍'], ['holoBright', '明るさ', 0, 2, 0.05, '']]],
+  ['街と道', [['bldOn', '近いビル'], ['adsOn', '目の高さの広告'], ['farOn', '遠くの高いビル'], ['roadOn', '地上の道（車の光）']]],
+  ['窓の雨（晴れ→降る→引いていく をくり返す）', [['rainMode', '動き（0＝自動でくり返す・1＝ずっと降る・2＝止める）', 0, 2, 1, ''], ['rainMax', '強い時の雨の量', 0, 1.5, 0.05, '倍'],
+    ['rainCycle', 'くり返しの長さ（1＝約97秒）', 0.3, 3, 0.05, '倍'], ['rainSlant', '流れの傾き（電車の速さの風）', 0, 2.5, 0.05, ''], ['rainSize', '粒の大きさ', 0.5, 2, 0.05, '倍'],
+    ['rainRefr', '粒のレンズの強さ', 0, 2.5, 0.05, ''], ['rainFog', 'ガラスの曇り', 0, 2, 0.05, ''], ['rainGlint', '粒が拾う光', 0, 3, 0.05, ''],
+    ['rainFocus', 'ピントをガラスに（奥のぼけ）', 0, 2.5, 0.05, ''], ['rainGrade', '濡れた時の青緑の色味', 0, 1.5, 0.05, '']]],
+  ['ガラスと空気', [['rain', '外の雨のすじ（雨の強さに合わせて増える）', 0, 1, 0.01, ''], ['refl', '車内の光の映り込み', 0, 1, 0.01, ''], ['fog', '霧の濃さ', 0, 0.03, 0.0005, ''],
+    ['exposure', '全体の明るさ', 0.3, 2.5, 0.05, ''], ['bloom', '光のにじみ', 0, 2, 0.05, ''], ['env', '金属や革の映り込み（環境光）', 0, 1, 0.01, ''], ['speed', '電車の速さ', 0, 300, 5, 'km/h']]],
+];
+{
+  const box = document.getElementById('tune'); let h = '';
+  for (const [title, items] of SPEC) {
+    h += `<div class="tg"><h3>${title}</h3>`;
+    for (const [k, label, mn, mx, st, un] of items) {
+      if (typeof VDEF[k] === 'boolean') h += `<label><input type="checkbox" data-k="${k}"> ${label}</label>`;
+      else if (k === 'bgTint') h += `<label>${label} <input type="color" data-k="${k}"></label>`;
+      else h += `<label>${label} <span data-v="${k}"></span><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" data-u="${un}"></label>`;
+    }
+    if (title.startsWith('背景')) h += `<label>画・動画を入れる <input type="file" id="bgfile" accept="image/*,video/*"></label>`;
+    h += '</div>';
+  }
+  box.innerHTML = h;
+  const show = () => box.querySelectorAll('[data-k]').forEach(el => {
+    const k = el.dataset.k; if (el.type === 'checkbox') el.checked = V[k]; else el.value = V[k];
+    const s = box.querySelector(`[data-v="${k}"]`); if (s) s.textContent = ` ${V[k]}${el.dataset.u || ''}`; });
+  box.addEventListener('input', e => { const el = e.target, k = el.dataset.k; if (!k) return;
+    V[k] = el.type === 'checkbox' ? el.checked : el.type === 'color' ? el.value : +el.value;
+    localStorage.setItem(LS, JSON.stringify(V)); applyV(); show(); });
+  document.getElementById('bgfile').onchange = e => { const f = e.target.files[0]; if (f) loadBg(f); };
+  document.getElementById('tcopy').onclick = () => { const t = JSON.stringify(V, null, 1); document.getElementById('tout').value = t; navigator.clipboard?.writeText(t); };
+  document.getElementById('treset').onclick = () => { V = Object.assign({}, VDEF); localStorage.removeItem(LS); applyV(); show(); };
+  document.getElementById('tparl').onclick = () => { document.getElementById('sway').checked = false; headT.set(headT.x > 0 ? -0.25 : 0.25, 0, 0); };
+  show();
+}
+applyV();
+// ===== 12/05 本体につなぐ：顔の追跡 → 頭の位置（train_shinkansen.html と同じ作り。操作する人だけの顔を使う） =====
+// 頭：カメラの顔 > マウス（E キーで切り替え）> ?sweep のゆっくりした動き > 真ん中
+// 顔の動き（cm）は 1:1 で車内の m に直す（この個室は実寸。画面は横104°で見せるが、頭の動きの幅は実寸のまま）
+const DEF_CFG = { camera: { labelContains: '', aboveScreenCm: 2, hfovDeg: 70, eyeSpanCm: 9, smoothing: .2, trackHands: true, source: 'auto', wintdUrl: 'ws://127.0.0.1:8765', wintdWaitSec: 3 },
+  gesture: { openHoldSec: .5, closeHoldSec: .8, idleCloseSec: 60, minApartCm: 15, clickSec: .12 },
+  viewer: { defaultEye: [0, 0, 90], headGain: 1, headGainY: .5, zGain: -.6, zRangeCm: [55, 140] },
+  screens: { dev27: { label: '27', widthCm: 59.8, heightCm: 33.6 } }, activeScreen: 'dev27' };
+let VCFG = DEF_CFG;
+try { const r = await fetch('config/scene.json', { cache: 'no-store' }); if (r.ok) VCFG = { ...DEF_CFG, ...(await r.json()) }; } catch {}
+VCFG.camera = { videoW: 640, videoH: 360, ...VCFG.camera };   // 12/05 軽く：ブラウザの中で追う時のカメラの大きさ（scene.json の videoW/videoH が優先）
+if (Q.get('cam')) VCFG.camera = { ...VCFG.camera, source: Q.get('cam') };
+else if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) VCFG.camera = { ...VCFG.camera, source: 'browser', labelContains: '' };   // GitHub Pages などでは wintd が無いのでブラウザの中で見る
+VCFG.camera = { videoW: 640, videoH: 360, ...VCFG.camera };
+if (Q.get('screen') && VCFG.screens[Q.get('screen')]) VCFG.activeScreen = Q.get('screen');
+const scr = () => VCFG.screens[VCFG.activeScreen];
+const tracker = new Tracker(() => VCFG, { selectOperator: true });
+const updateOperatorGuidance = createOperatorGuidance();
+if (!Q.has('nocam')) tracker.start();
+const camstat = document.getElementById('camstat'), toastEl = document.getElementById('wtoast'); let toastTimer;
+function toast(msg) { toastEl.textContent = msg; toastEl.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => (toastEl.style.opacity = 0), 1800); }
+camstat.addEventListener('click', () => { if (tracker.status !== 'running' && tracker.status !== 'starting') { tracker.status = 'off'; tracker.start(); } });
+const HT = { parallax: +(Q.get('parallax') || 1), smoothing: VCFG.camera.smoothing ?? .2, headGain: VCFG.viewer.headGain ?? 1, headGainY: VCFG.viewer.headGainY ?? .5, zGain: VCFG.viewer.zGain ?? -.6 };
+let faceRef = null, refSum = { x: 0, y: 0, z: 0 }, refN = 0, refLast = null, faceGeneration = tracker.operator.generation;
+let mouseEye = Q.has('mouseeye') || Q.has('nocam');
+function resetFaceRef() { faceRef = refLast = null; refSum = { x: 0, y: 0, z: 0 }; refN = 0; }
+if (Q.has('sweep')) document.getElementById('sway').checked = true;
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase();
+  if (k === 'e') { mouseEye = !mouseEye; toast(mouseEye ? 'マウス＝視点' : '顔＝視点'); }
+  if (k === 'r' && !e.repeat && !e.ctrlKey && !e.metaKey) { tracker.reselect(performance.now(), scr()); resetFaceRef(); toast(tracker.face ? '基準点を決め直します' : '顔が見えたら基準点を決めます'); }
+  if (k === 'c') { tracker.status = 'off'; tracker.start(); toast('カメラに再接続します'); } });
+let headFromFace = null;
+function updateHead(now) {
+  const s = scr(); tracker.update(now, s);
+  updateOperatorGuidance(tracker.status === 'running' ? tracker.operator : null);
+  if (faceGeneration !== tracker.operator.generation) { resetFaceRef(); faceGeneration = tracker.operator.generation; }
+  headFromFace = null; window.__headPhysCm = head.z * 100;   // 顔が無い時はマウスのホイールの前後
+  if (tracker.face) {
+    const f = tracker.face;
+    if (!faceRef) { if (f !== refLast) { refLast = f; refSum.x += f.x; refSum.y += f.y; refSum.z += f.z; refN++; } if (refN >= 20) { faceRef = { x: refSum.x / refN, y: refSum.y / refN, z: refSum.z / refN }; toast('ここを基準点にしました'); } }
+    if (faceRef) {
+      // 12/05 昼：工房（src/main.js の faceToEye）と同じ決め方。目の位置（cm）＝ defaultEye ＋ 感度 ×（顔 − 基準点）、前後は zRangeCm に収める。
+      // それを「画面まで（横 104° の仮の距離）÷ 工房の目の距離」に縮めて足すので、頭を動かした時の見える角度の変わり方が工房と同じになる
+      const d = VCFG.viewer.defaultEye, [z0, z1] = VCFG.viewer.zRangeCm || [20, 400], c = THREE.MathUtils.clamp;
+      const EYE_SCALE = HT.parallax * S.screenDist / (d[2] / 100) / 100;   // cm → 車内の m
+      const zc = c(d[2] + HT.zGain * (f.z - faceRef.z), z0, z1);
+      headFromFace = new THREE.Vector3(HT.headGain * (f.x - faceRef.x) * EYE_SCALE, HT.headGainY * (f.y - faceRef.y) * EYE_SCALE, (zc - d[2]) * EYE_SCALE);
+      headT.copy(headFromFace); window.__headPhysCm = f.z - faceRef.z; document.getElementById('sway').checked = false;
+    }
+  } else if (!mouseEye && !document.getElementById('sway').checked && tracker.operatorInputStarted) headT.set(0, 0, 0);   // 顔を見失ったら真ん中へ戻す
+  window.__trainHands = { hands: tracker.hands, face: tracker.face, screen: s, t: now, gesture: VCFG.gesture, tracker, inputEpoch: tracker.inputEpoch };
+  const txt = tracker.status === 'running' ? `CAMERA ${tracker.source === 'wintd' ? 'WINTD' : 'ON'} · HAND ${(tracker.hands || []).length}${tracker.face ? ' · HEAD' : ''}${faceRef ? '' : (tracker.face ? ' · 基準点を決めています' : '')}`
+    : tracker.status === 'starting' ? (tracker.message || 'カメラを準備中…') : (tracker.message || 'CAMERA OFF · 押してカメラを起動');
+  if (camstat.textContent !== txt) camstat.textContent = txt; camstat.classList.toggle('err', tracker.status === 'error');
+}
+window.__mouseEye = () => mouseEye && !tracker.face;
+window.__dbg = { tracker, HT, head, headT, RS: () => RS, setT: (t) => { T = t; }, RAIN_U, E0, setYaw: (d, p = -8) => { yaw = THREE.MathUtils.degToRad(d); pitch = THREE.MathUtils.degToRad(p); }, V: () => V, NEAR, HOLO, ROAD, bgMesh, holos, camera, THREE, W };
+const hud = document.getElementById('hud');
+// 12/05 窓の雨：全体を弱める（車窓が見えるように）。頭を前へ出すと雨粒にピント（奥はぼける）、引くと雨がほどけて車窓がはっきりする
+const RAIN_K = { rain: 0.5, wet: 0.55, fog: 0.4, grade: 0.45, focusCm: 15 };
+let FK = 0;
+function rainByHead(dt) {
+  const k = THREE.MathUtils.clamp(-(window.__headPhysCm || 0) / RAIN_K.focusCm, -1, 1);
+  FK += (k - FK) * Math.min(1, dt * 2.5);
+  const near = Math.max(0, FK), far = Math.max(0, -FK);
+  RAIN_U.uRain.value *= RAIN_K.rain * (1 + 0.4 * near) * (1 - 0.8 * far);
+  RAIN_U.uWet.value *= RAIN_K.wet * (1 + 0.5 * near) * (1 - 0.75 * far);
+  RAIN_U.uFog.value *= RAIN_K.fog * (1 + 0.5 * near) * (1 - far);
+  RAIN_U.uGrade.value *= RAIN_K.grade * (0.5 + 1.1 * near) * (1 - far);
+  RAIN_U.uFocus.value *= (0.3 + 1.2 * near) * (1 - far);            // 真ん中は奥が少しぼけるだけ。前へ出るほどガラスにピント
+}
+window.__rain = { RAIN_K, get FK() { return FK; } };
+// 12/05 環境音：走る音・アナウンス・外の広告の音が流れて過ぎる・雨の音。M で消す／出す、?nosound で鳴らさない
+const { startAmbience } = await import('./src/train_ambience.js');
+const ambience = startAmbience({ getRain: () => Math.min(1, RAIN_U.uRain.value * 1.6 + RAIN_U.uWet.value * 0.2), getSpeed: () => (document.getElementById('move').checked ? 1 : 0) });
+addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT' && !uiBusy() && e.key.toLowerCase() === 'm') ambience.toggleMute(); });
+window.__ambience = ambience;
+let skipN = 0; const FULLRATE = Q.has('fullrate');   // 12/07 本番と同じ重さ緩和
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.05); T += dt;
+  updateHead(performance.now());
+  if (document.getElementById('sway').checked) headT.set(Math.sin(T * 0.6) * 0.22, Math.sin(T * 0.9) * 0.08, Math.sin(T * 0.35) * 0.1);
+  head.lerp(headT, 1 - Math.pow(1 - HT.smoothing, dt * 60));   // 12/05 昼：工房と同じなめらかさ（camera.smoothing）
+  if (document.getElementById('move').checked) {
+    const mdt = dt * speedK;   // ← → の速さ（本番と同じ 0〜3 倍）
+    for (const b of buildings) for (const o of b.grp) { o.position.x += S.speed * mdt; if (o.position.x > CITY_FRONT + 40) o.position.x -= CITY_LEN; }
+    rainTex.offset.x -= mdt * 0.25;
+    stepLayers(mdt);
+  }
+  RS = rainState(T);
+  RAIN_U.uTime.value = T; RAIN_U.uRain.value = RS.rain * V.rainMax; RAIN_U.uWet.value = RS.wet * Math.min(1, V.rainMax); RAIN_U.uFog.value = RS.fog * V.rainFog;
+  RAIN_U.uSlant.value = V.rainSlant * (document.getElementById('move').checked ? 1 : 0.2); RAIN_U.uSize.value = V.rainSize; RAIN_U.uRefr.value = V.rainRefr; RAIN_U.uGlint.value = V.rainGlint; RAIN_U.uFocus.value = V.rainFocus; RAIN_U.uGrade.value = V.rainGrade; rainByHead(dt);
+  rainMat.opacity = V.rain * (0.1 + 0.45 * RS.rain * V.rainMax);
+  scene.fog.density = V.fog * (1 + 0.7 * RS.rain * V.rainMax);
+  const info = applyCamera();
+  hud.textContent = `頭 左右 ${(head.x * 100).toFixed(0)}cm  上下 ${(head.y * 100).toFixed(0)}cm  前後 ${(head.z * 100).toFixed(0)}cm\n視野 横 ${info.hf.toFixed(1)}°  縦 ${info.vf.toFixed(1)}°（目と画面から出した値）\n窓の雨：${RS.name}（雨 ${(RS.rain * 100).toFixed(0)}%・粒 ${(RS.wet * 100).toFixed(0)}%）`;
+  if (!document.body.classList.contains('viewonly')) drawMap(info);
+  const busy = !FULLRATE && (window.VisionApps?.isOpen || window.TW?.music?.isOpen || (window.TW?.shown && (window.TW?.wheel?.reveal ?? 0) > .5));
+  if (!busy || (skipN++ & 1)) { renderRainScene(); composer.render(); drawPlates(); }
+  requestAnimationFrame(loop);
+}
+loop();
+// 撮影用：今の頭の位置で 1600×900 に描いて JPEG を返す
+window.__shot = async (hx = 0, hy = 0, hz = 0) => {
+  head.set(hx, hy, hz); headT.copy(head);
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setPixelRatio(1); renderer.setSize(1600, 900, false); composer.setSize(1600, 900); bloom.setSize(1600, 900);
+  applyCamera(); renderRainScene(); composer.render(); drawPlates();
+  const blob = await new Promise(r => renderer.domElement.toBlob(r, 'image/jpeg', 0.9));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); resize();
+  return blob;
+};
+</script>
+<!-- 本番の新幹線と同じ：ホイールはサナの工房のホイール ORBIT＋3D マップ（src/train_orbit.js）、TALK・MUSIC（src/train_apps.js） -->
+<script type="module" src="src/train_orbit.js"></script>
+<script type="module" src="src/train_apps.js"></script>
+</body></html>

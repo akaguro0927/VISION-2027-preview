@@ -1,0 +1,30 @@
+.operator-message, .operator-marker {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+}
+.operator-message {
+  top: 6vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 85vw;
+  padding: .55em 1em;
+  border: 1px solid #99dae6;
+  border-radius: .4em;
+  background: rgba(4, 18, 24, .92);
+  color: #f1fbff;
+  font: 600 clamp(16px, 2.4vw, 32px)/1.5 system-ui, sans-serif;
+  text-align: center;
+}
+.operator-message:empty, .operator-marker[hidden] { display: none; }
+.operator-marker {
+  transform: translate(-50%, -50%);
+  min-width: 28px;
+  max-width: 26vw;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: 2px solid #a2efff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #193039, inset 0 0 0 1px #193039;
+}
